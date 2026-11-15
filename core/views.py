@@ -72,12 +72,22 @@ def join(request):
 
     La URL se conserva porque está en el sitemap y en enlaces compartidos; el
     `?ref=` del programa de referidos se pasa de largo para no perderlo.
+
+    15-11-2026 — Quien llega sin cuenta va al REGISTRO, no al login. Antes iba
+    a `/cuenta/publicar/`, que exige sesión, y terminaba en "Iniciar sesión":
+    justo el negocio nuevo que invitamos por Instagram (todavía no tiene
+    cuenta) veía una pantalla para gente que ya la tiene. El registro recibe
+    `next` (al terminar abre "Publicar") y el `ref` de referidos, que antes se
+    perdía en el camino por el login.
     """
-    destino = reverse('accounts:provider_create')
-    ref = request.GET.get('ref', '')
+    publicar = reverse('accounts:provider_create')
+    ref = request.GET.get('ref', '').strip()
+    if request.user.is_authenticated:
+        return redirect(f'{publicar}?{urlencode({"ref": ref})}' if ref else publicar)
+    params = {'next': publicar}
     if ref:
-        destino = f'{destino}?ref={ref}'
-    return redirect(destino)
+        params['ref'] = ref
+    return redirect(f"{reverse('accounts:register')}?{urlencode(params)}")
 
 
 def robots_txt(request):
