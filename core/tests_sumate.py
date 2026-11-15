@@ -60,3 +60,26 @@ class SumateLlevaAlRegistro(TestCase):
         self.assertEqual(urlparse(r['Location']).path, reverse('accounts:provider_create'))
         nuevo = User.objects.get(username='nuevo')
         self.assertEqual(nuevo.profile.referred_by, quien_invita)
+
+
+class BotonDelPieSinCuenta(TestCase):
+    """El botón "Publicar mi servicio gratis" del pie está en TODAS las páginas.
+    Apuntaba a /cuenta/publicar/, que exige sesión: el negocio sin cuenta
+    terminaba en "Iniciar sesión". Encontrado en el recorrido móvil del 15-11.
+    Verificación al revés: con el pie anterior, la prueba de anónimo falla."""
+
+    def _boton(self):
+        html = self.client.get('/sobre-serviplace/').content.decode()
+        pie = html.split('<footer', 1)[1]
+        inicio = pie.index('Publicar mi servicio gratis')
+        etiqueta = pie[pie.rindex('<a ', 0, inicio):inicio]
+        return etiqueta.split('href="', 1)[1].split('"', 1)[0]
+
+    def test_sin_cuenta_el_pie_lleva_al_registro(self):
+        href = self._boton()
+        self.assertEqual(urlparse(href).path, reverse('accounts:register'))
+
+    def test_con_cuenta_el_pie_lleva_a_publicar(self):
+        User.objects.create_user('ana', password='clave-larga-de-verdad-99')
+        self.client.login(username='ana', password='clave-larga-de-verdad-99')
+        self.assertEqual(self._boton(), reverse('accounts:provider_create'))
