@@ -1,0 +1,144 @@
+# Registro de implementación SEO — serviplace.cl
+
+Cada cambio queda con:
+
+- evidencia;
+- archivos;
+- explicación;
+- prueba;
+- verificación al revés (sin el cambio, la prueba falla);
+- cómo se confirma en vivo.
+
+**Estado:** rama local `seo/sprint-15-11`. **Sin push, sin merge, sin deploy.** Un push a `main` despliega en Render:
+eso lo decide Diego.
+
+## Sprint 15-11-2026
+
+**Suite completa:** 340 pruebas OK, contra 326 antes del sprint; quedó corrida antes del commit del pie.
+
+**Después del arreglo del pie (667a357):** `core` + `accounts` dan 144 OK. `manage.py test` corre con
+`DATABASE_URL` vacío (SQLite), nunca contra Neon.
+
+### Mejora 1 — Conversión B: quien no tiene cuenta va al registro, no al login (P0)
+
+**Commits:** f46b8ff (`/sumate/`) y 667a357 (botón del pie).
+
+**Evidencia.**
+- `/sumate/` es el enlace que se comparte para invitar negocios. Redirigía a `/cuenta/publicar/`, que exige
+  sesión, así que el negocio nuevo caía en "Iniciar sesión".
+- El recorrido móvil del 15-11 encontró lo mismo en el botón "Publicar mi servicio gratis" del pie, que está en
+  todas las páginas.
+
+**Archivos.**
+- `core/views.py::join`:
+  - sin cuenta → `/cuenta/registro/?next=/cuenta/publicar/&ref=<ref>`;
+  - con cuenta → `/cuenta/publicar/`.
+- `templates/base.html` (pie):
+  - sin cuenta → `/cuenta/registro/?desde=pie`;
+  - con cuenta → igual que antes.
+
+**Prueba.** `core/tests_sumate.py`, 6 pruebas:
+- recorrido completo `/sumate/?ref` → registro → Publicar, con el referido guardado;
+- pie con y sin cuenta.
+
+**Al revés.**
+- Con la vista anterior fallan 3 pruebas de `/sumate/`.
+- Con el pie anterior falla `test_sin_cuenta_el_pie_lleva_al_registro` (comprobado el 15-11).
+
+**En vivo.**
+- `curl -sI https://serviplace.cl/sumate/` debe dar `Location: /cuenta/registro/?next=…`.
+- Abrir cualquier página en incógnito y tocar el botón del pie: debe abrir el registro, no el login.
+
+**Riesgo.** Bajo. Solo cambia el destino de dos enlaces; el registro ya continuaba a Publicar.
+
+### Mejora 2 — Umbral de densidad para indexar listados (P0, SP-01)
+
+**Commit:** 1908f74.
+
+**Evidencia (13-11).**
+- 60 de 80 listados tenían 1 perfil, la misma ficha repetida bajo otro título.
+- 81 URLs estaban "descubiertas, sin indexar".
+- Los 3 hubs fueron rastreados y rechazados.
+
+**Archivos.**
+- `config/settings.py`: `MIN_PERFILES_INDEXAR` (variable de entorno, por defecto 2, mínimo 1).
+- `directory/views.py::_listado`: página limpia con `0 < total < umbral` →
+  - `<meta name="robots" content="noindex, follow">`;
+  - sin JSON-LD de listado, pero con las migas.
+- `core/sitemaps.py::ListadosSitemap`:
+  - cuenta cada perfil público una vez por rubro (principal y otros), grupo, comuna y rubro×comuna, igual que la
+    vista;
+  - publica solo lo que llega al umbral.
+
+**Explicación.**
+- Debajo del umbral, el listado sigue abierto para la gente (200, se ve el perfil). Simplemente no se ofrece a Google.
+- Los listados vacíos siguen dando 404.
+- Las fichas no cambian.
+
+**Prueba.**
+- `directory/tests_densidad.py`, 7 pruebas:
+  - vista y sitemap con el mismo umbral;
+  - todo lo del sitemap responde 200 sin `noindex`;
+  - el otro rubro cuenta;
+  - el importado sin dueño no cuenta;
+  - con umbral 1 vuelve lo anterior;
+  - el vacío da 404.
+- Tres pruebas antiguas que suponían "1 perfil = indexado" quedan fijadas con
+  `@override_settings(MIN_PERFILES_INDEXAR=1)`, con un comentario.
+
+**Al revés.** Sin el cambio fallan 3 pruebas: el listado de 1 perfil sale sin `noindex` y aparece en el sitemap.
+
+**Costo medido** (Search Console por página, 17-10 a 13-11):
+- Los listados de 1 perfil trajeron **1 clic y 106 impresiones**; con umbral 2 salen del índice 20 de ellos.
+- La mayor pérdida es `/servicios/traslados-y-turismo/santiago/` (78 impr., pos. 19,9, 0 clics).
+
+**Palanca.** `MIN_PERFILES_INDEXAR=1` en Render vuelve al comportamiento anterior sin tocar código.
+
+**En vivo.**
+1. `curl -s https://serviplace.cl/servicios/traslados-y-turismo/santiago/ | grep robots` debe mostrar
+   `noindex, follow`.
+2. Contar los `<loc>` de `/servicios/` en `sitemap.xml`: hoy son 91; tienen que bajar a los listados con 2 o más
+   perfiles.
+3. Reenviar el sitemap en Search Console.
+4. A los 14 y 28 días:
+   - la proporción indexada de lo que queda en el sitemap;
+   - el estado de los 3 hubs;
+   - las impresiones totales contra la línea base (689 / 4 semanas por página).
+
+### Mejora 3 — Las redirecciones a WhatsApp no se rastrean (P1)
+
+**Commit:** b9b8784.
+
+**Evidencia.**
+- Cada tarjeta de listado y cada ficha enlazaban a `/prestadores/<slug>/whatsapp/?desde=…`, que es una 302 a
+  `wa.me`, un sitio externo. Había dos variantes por perfil, sin `nofollow` y sin bloqueo en robots.
+- En un sitio con 81 URLs que Google conoce y no rastrea, cada visita de Googlebot a una redirección externa es
+  rastreo perdido.
+- **Límite de la evidencia:** no medí visitas reales de Googlebot a esas URLs, porque no hay logs de acceso guardados.
+
+**Archivos.**
+- `core/views.py::robots_txt`: `Disallow: /prestadores/*/whatsapp/`.
+- `templates/directory/provider_detail.html` (2 enlaces) y `_provider_card.html` (1 enlace):
+  `rel="nofollow noopener"`.
+
+**Explicación.** El contacto se sigue contando en el servidor (`whatsapp_redirect`, que ya excluía bots) y en GA4
+(`contacto_whatsapp`). La ficha sigue indexable; solo se deja de rastrear la redirección.
+
+**Prueba.** `core/tests_rastreo_whatsapp.py`, 3 pruebas, con un intérprete de robots al estilo de Google: bloquea la
+redirección, no bloquea la ficha, y los botones llevan `nofollow`.
+
+**Al revés.** Sin el cambio fallan 2.
+
+**En vivo.**
+- `curl https://serviplace.cl/robots.txt` debe tener la línea `Disallow`.
+- Search Console:
+  - el informe de robots.txt toma la versión nueva;
+  - la inspección de `/prestadores/<slug>/whatsapp/` dice "Bloqueada por robots.txt";
+  - la de la ficha sigue "indexable".
+
+## Recorridos móviles (fase 6)
+
+**Resultado:** 20 de 21 pasos OK. La única falla es SP-09 (enlaces de los hubs), que no se arregló en este sprint.
+
+**Script:** `GoGoCRM/docs/seo-semanal/serviplace/recorrido-2026-11-15/recorrido.py`, con resultado en
+`recorrido.json` y las capturas al lado.

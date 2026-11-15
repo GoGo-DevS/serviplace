@@ -1,0 +1,107 @@
+# Backlog SEO — serviplace.cl
+
+Actualizado el 15-11-2026. Los IDs son `SP-xx`.
+
+- **Estados:**
+  - **hecho en rama**: commiteado en `seo/sprint-15-11`, sin push;
+  - **propuesto**;
+  - **decisión de Diego**.
+- **Prioridades:** P0 bloquea calidad o conversión; P1 tiene alto impacto; P2 es mejora; P3 es detalle.
+
+## P0 — Calidad y conversión
+
+### SP-01 — Umbral de densidad para indexar listados (`MIN_PERFILES_INDEXAR=2`)
+- **Estado:** **hecho en rama** (1908f74).
+- **Evidencia:** 60 de 80 listados tienen 1 perfil; 81 URLs están descubiertas sin indexar; los hubs fueron
+  rechazados.
+- **Falta:** decidir el umbral en producción. El costo medido es 1 clic y 106 impresiones en 4 semanas
+  (implementation-log).
+
+### SP-10 — Conversión B: ningún CTA de publicar lleva al login a quien no tiene cuenta
+- **Estado:** **hecho en rama** (f46b8ff, 667a357).
+- **Evidencia:** `/sumate/` y el botón del pie caían en "Iniciar sesión".
+
+### SP-11 — Consentimiento para GA4 antes del 01-12 (Ley 21.719)
+- **Estado:** **propuesto · decisión de Diego**.
+- **Evidencia:** `gtag('config')` corre sin aviso (`templates/base.html`).
+- **Detalle:**
+  - se propone hacerlo igual que en gogodevs.cl (opt-in, 01-11);
+  - GA4 va a medir menos; LeadEvent sigue midiendo en el servidor.
+
+## P1 — Alto impacto
+
+### SP-16 — Redirecciones a WhatsApp fuera del rastreo
+- **Estado:** **hecho en rama** (b9b8784).
+- **Detalle:** `Disallow` en robots y `nofollow` en los botones.
+
+### SP-09 — Enlaces `<a>` rastreables desde `/servicios/` y los grupos
+- **Estado:** propuesto.
+- **Evidencia:** verificado en vivo el 15-11: los hubs solo enlazan a los grupos; rubro×comuna solo se descubre por
+  sitemap, migas y portada.
+- **Detalle:**
+  - enlazar solo a los listados que pasan SP-01, reusando el conteo de `ListadosSitemap`;
+  - prueba: cada enlace del hub responde 200 sin `noindex`.
+
+### SP-02 — Hubs con contenido propio y JSON-LD en `/profesionales/`
+- **Estado:** propuesto, después de SP-01 y SP-09.
+- **Evidencia:** los 3 hubs están "rastreados, sin indexar".
+- **Detalle:** cualquier texto nuevo se entrega como propuesta para aprobación; no se inventan datos.
+
+### SP-03 — Guías a primera página
+- **Estado:** propuesto.
+- **Evidencia:** la guía de salud tiene 149 impr. (pos. 18,9) y la SEC 56 (pos. 19,4).
+- **Detalle:** datos verificables, FAQ visible y enlaces a destinos indexables.
+
+### SP-12 — `search` no manda a GA4 el texto libre
+- **Estado:** propuesto.
+- **Evidencia:** `directory/views.py` manda `search_term` (hasta 80 caracteres).
+- **Detalle:** mandar solo slugs. El término completo ya queda en LeadEvent.
+
+### SP-04 — Marca en 1.º lugar
+- **Estado:** propuesto.
+- **Evidencia:** `serviplace` está en la posición 4,1.
+- **Detalle:** revisar la SERP y `sameAs` (Instagram real).
+
+## P2 — Mejoras
+
+### SP-05 — Títulos de ficha normalizados
+- **Estado:** propuesto.
+- **Evidencia:** "(Abogado) Yanko Conejera: …".
+
+### SP-06 — "SERVIPLACE" → "ServiPlace" en el title de `/profesionales/`
+- **Estado:** propuesto.
+- **Evidencia:** muestra de páginas.
+
+### SP-07 — Plan de Render (el free duerme a los 15 min)
+- **Estado:** **decisión de Diego** (costo; regla 13).
+- **Evidencia:** primera visita en frío.
+
+### SP-08 — Las dos conversiones por canal en el informe semanal
+- **Estado:** propuesto.
+- **Evidencia:** ya son eventos clave en GA4.
+
+### SP-13 — Ficha "Asesor 001" en el sitemap
+- **Estado:** **decisión de Diego** (¿es de prueba?).
+- **Evidencia:** `/prestadores/asesor-001-santiago/` está en vivo; no se tocó.
+
+## P3 — Detalle
+
+### SP-14 — `/sumate/` marca `desde=sumate`
+- **Estado:** propuesto.
+- **Detalle:** así el origen queda en LeadEvent.
+
+### SP-15 — El aviso de "publicado" dura 4,5 s y trae el último paso
+- **Estado:** propuesto.
+- **Detalle:** dejarlo fijo o repetir el último paso en la ficha.
+
+## No se hace
+
+- Páginas por comuna sin prestadores reales.
+- Publicar perfiles importados sin consentimiento.
+- FAQPage con preguntas que no estén visibles.
+- Afirmar "verificados" sin verificación.
+- Inventar textos, precios o datos de prestadores sin aprobación.
+
+## Orden sugerido
+
+SP-01 y SP-10 (desplegar) → SP-11 (antes del 01-12) → SP-09 → SP-02 → SP-03 → SP-12 → SP-04.
