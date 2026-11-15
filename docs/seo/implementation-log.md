@@ -14,7 +14,8 @@ eso lo decide Diego.
 
 ## Sprint 15-11-2026
 
-**Suite completa:** 340 pruebas OK, contra 326 antes del sprint; quedó corrida antes del commit del pie.
+**Suite completa tras el merge (2785963):** 366 pruebas OK. Son las 349 de origin/main más 17 del sprint. `check` sin
+problemas y `makemigrations --check` sin cambios. Antes del merge eran 340, contra 326 antes del sprint.
 
 **Después del arreglo del pie (667a357):** `core` + `accounts` dan 144 OK. `manage.py test` corre con
 `DATABASE_URL` vacío (SQLite), nunca contra Neon.
@@ -136,7 +137,32 @@ redirección, no bloquea la ficha, y los botones llevan `nofollow`.
   - la inspección de `/prestadores/<slug>/whatsapp/` dice "Bloqueada por robots.txt";
   - la de la ficha sigue "indexable".
 
+### Integración con origin/main (2785963)
+
+**Qué pasó.** Mientras corría el sprint se subió 6efa354, "cobertura por comunas" (mejoras de Pedro, 15-11 14:29).
+Se integró con un merge, no un rebase, para que los commits citados arriba sigan valiendo.
+
+**Conflicto.** En `directory/views.py::_listado` quedan las dos reglas:
+
+```python
+fuera_del_indice = bool(query) or vacia or solo_cobertura or poco_contenido
+```
+
+**Cobertura y umbral.**
+- La cobertura cuenta para el umbral, porque esos perfiles se ven en el listado.
+- El sitemap sigue contando por comuna base. Una página con 1 perfil local y 1 de cobertura se indexa pero no está en
+  el sitemap.
+- Lo contrario no pasa: nada del sitemap lleva `noindex`, porque n de la base ≥ 2 implica una base presente y un
+  total ≥ 2 (SP-17).
+
+**Pruebas.**
+- `directory/tests_cobertura.py`: la prueba de "solo cobertura" queda fijada con `MIN_PERFILES_INDEXAR=1`, porque
+  prueba esa regla y no la de densidad.
+- `test_con_umbral_2_la_cobertura_suma_pero_sola_no_indexa` es nueva y cubre las dos reglas juntas.
+
 ## Recorridos móviles (fase 6)
+
+Se corrieron antes del merge, sobre 667a357.
 
 **Resultado:** 20 de 21 pasos OK. La única falla es SP-09 (enlaces de los hubs), que no se arregló en este sprint.
 

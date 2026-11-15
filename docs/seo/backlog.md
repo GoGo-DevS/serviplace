@@ -84,6 +84,11 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Estado:** **decisión de Diego** (¿es de prueba?).
 - **Evidencia:** `/prestadores/asesor-001-santiago/` está en vivo; no se tocó.
 
+### SP-17 — Que el sitemap cuente la cobertura como lo hace el listado
+- **Estado:** propuesto.
+- **Detalle:** hoy cuenta por comuna base, así que una página con 1 local y 1 de cobertura se indexa pero no está en
+  el sitemap. Nunca al revés.
+
 ## P3 — Detalle
 
 ### SP-14 — `/sumate/` marca `desde=sumate`
