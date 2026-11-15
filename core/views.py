@@ -101,10 +101,16 @@ def robots_txt(request):
     Texto plano y sin plantilla a propósito: un robots.txt con HTML por
     accidente lo ignora todo rastreador.
     """
+    # 15-11-2026: /prestadores/<slug>/whatsapp/ es la redirección que registra el
+    # clic y abre wa.me. No es contenido: cada tarjeta y cada ficha la enlazan
+    # (con ?desde=tarjeta y ?desde=ficha), así que Google gastaba rastreo en
+    # decenas de redirecciones mientras 81 páginas reales esperaban "descubiertas
+    # sin indexar". El clic de la gente no cambia (robots.txt no la afecta).
     lineas = [
         'User-agent: *',
         'Disallow: /cuenta/',
         'Disallow: /admin/',
+        'Disallow: /prestadores/*/whatsapp/',
         'Allow: /',
         '',
         f'Sitemap: {settings.SITE_URL}/sitemap.xml',
