@@ -7,12 +7,10 @@ Reglas de la auditoría de Jorge (memoria checklist-seo-tecnico):
     listados vacíos (responden 404 a propósito);
   - las pruebas piden cada <loc>; no basta con leer el generador.
 """
-from collections import Counter
-
-from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
+from directory.indexables import listados_indexables
 from directory.models import Category, Provider
 
 
@@ -42,34 +40,16 @@ class ListadosSitemap(Sitemap):
     directory/views._listado), pero no se le ofrece a Google.
 
     Se cuenta como la vista: rubro principal U otro rubro del perfil (del_rubro),
-    cada perfil una vez por rubro, grupo, comuna y rubro×comuna.
+    cada perfil una vez por rubro, grupo, comuna y rubro×comuna
+    (directory/indexables.py, con las excepciones LISTADOS_INDEXAR_SIEMPRE).
     """
     changefreq = 'weekly'
     protocol = 'https'
 
     def items(self):
-        minimo = max(1, int(getattr(settings, 'MIN_PERFILES_INDEXAR', 1)))
-        conteo, ultima, prioridad = Counter(), {}, {}
-
-        def sumar(url, fecha, prio):
-            conteo[url] += 1
-            ultima[url] = max(ultima[url], fecha) if url in ultima else fecha
-            prioridad[url] = prio
-
-        publicos = (Provider.objects.publicos().select_related('category', 'commune')
-                    .prefetch_related('otras_categorias'))
-        for p in publicos:
-            categorias = {p.category, *p.otras_categorias.all()}
-            for c in categorias:
-                sumar(reverse('directory:listado_rubro', kwargs={'rubro': c.slug}), p.updated_at, 0.7)
-                sumar(reverse('directory:listado_rubro_comuna', kwargs={'rubro': c.slug, 'comuna': p.commune.slug}),
-                      p.updated_at, 0.9)
-            for grupo in {c.group for c in categorias}:
-                slug = Category.GROUP_SLUGS.get(grupo)
-                if slug:
-                    sumar(reverse('directory:listado_rubro', kwargs={'rubro': slug}), p.updated_at, 0.6)
-            sumar(reverse('directory:listado_comuna', kwargs={'comuna': p.commune.slug}), p.updated_at, 0.7)
-        return sorted((url, ultima[url], prioridad[url]) for url, n in conteo.items() if n >= minimo)
+        # La cuenta vive en directory/indexables.py: la misma lista alimenta los
+        # enlaces del hub (SP-09), así el hub nunca enlaza algo que no esté aquí.
+        return [(f.url, f.lastmod, f.prioridad) for f in listados_indexables()]
 
     def location(self, item):
         return item[0]

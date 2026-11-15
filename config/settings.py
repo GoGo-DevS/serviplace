@@ -73,6 +73,13 @@ SITE_URL = os.environ.get('SITE_URL', '').rstrip('/') or (
 # 13-11: 60 de 80 listados tenían 1 solo perfil (la misma ficha bajo otro título).
 # 1 = el comportamiento anterior. Se ajusta por variable de entorno, sin tocar código.
 MIN_PERFILES_INDEXAR = max(1, int(os.environ.get('MIN_PERFILES_INDEXAR', '2')))
+# Excepciones documentadas al umbral (rutas, separadas por coma, p. ej.
+# "/servicios/traslados-y-turismo/santiago/"): se indexan con 1 perfil. Vacío
+# por defecto; cada excepción se justifica en docs/seo/backlog.md con datos de
+# Search Console. No salva una página vacía (sigue 404) ni de solo cobertura.
+LISTADOS_INDEXAR_SIEMPRE = frozenset(
+    p.strip() for p in os.environ.get('LISTADOS_INDEXAR_SIEMPRE', '').split(',') if p.strip()
+)
 
 
 # Application definition

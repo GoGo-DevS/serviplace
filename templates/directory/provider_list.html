@@ -119,6 +119,24 @@
   </nav>
   {% endif %}
 
+  {# SP-09 (15-11-2026): enlaces rastreables desde /servicios/ y los grupos, solo a listados indexables (directory/indexables.py). #}
+  {% if enlaces_hub.rubros or enlaces_hub.comunas %}
+  <nav class="relacionados" aria-label="Explorar el directorio">
+    {% if enlaces_hub.rubros %}
+    <div>
+      <h2 class="h6">Por especialidad</h2>
+      <ul>{% for f in enlaces_hub.rubros %}<li><a href="{{ f.url }}">{{ f.nombre }}</a> <span>{{ f.n }}</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if enlaces_hub.comunas %}
+    <div>
+      <h2 class="h6">Por comuna</h2>
+      <ul>{% for f in enlaces_hub.comunas %}<li><a href="{{ f.url }}">{{ f.nombre }}</a> <span>{{ f.n }}</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </nav>
+  {% endif %}
+
   {% if relacionados_comunas or relacionados_categorias or guias_rubro %}
   <div class="relacionados">
     {% if relacionados_comunas %}
