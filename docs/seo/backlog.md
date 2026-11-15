@@ -22,11 +22,12 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Evidencia:** `/sumate/` y el botón del pie caían en "Iniciar sesión".
 
 ### SP-11 — Consentimiento para GA4 antes del 01-12 (Ley 21.719)
-- **Estado:** **propuesto · decisión de Diego**.
+- **Estado:** **hecho en rama `privacidad/consentimiento-ga4`** (8b83bfd) · falta aprobar los textos (aviso y política)
 - **Evidencia:** `gtag('config')` corre sin aviso (`templates/base.html`).
 - **Detalle:**
   - se propone hacerlo igual que en gogodevs.cl (opt-in, 01-11);
   - GA4 va a medir menos; LeadEvent sigue midiendo en el servidor.
+- **Detalle:** borrador de la política en `propuesta-politica-privacidad.md`. En navegador: 14 de 14.
 
 ## P1 — Alto impacto
 
@@ -35,12 +36,13 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Detalle:** `Disallow` en robots y `nofollow` en los botones.
 
 ### SP-09 — Enlaces `<a>` rastreables desde `/servicios/` y los grupos
-- **Estado:** propuesto.
+- **Estado:** **hecho en rama** (e809d59)
 - **Evidencia:** verificado en vivo el 15-11: los hubs solo enlazan a los grupos; rubro×comuna solo se descubre por
   sitemap, migas y portada.
 - **Detalle:**
   - enlazar solo a los listados que pasan SP-01, reusando el conteo de `ListadosSitemap`;
   - prueba: cada enlace del hub responde 200 sin `noindex`.
+- **Detalle:** `directory/indexables.py` alimenta el sitemap y el hub.
 
 ### SP-02 — Hubs con contenido propio y JSON-LD en `/profesionales/`
 - **Estado:** propuesto, después de SP-01 y SP-09.
@@ -53,9 +55,10 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Detalle:** datos verificables, FAQ visible y enlaces a destinos indexables.
 
 ### SP-12 — `search` no manda a GA4 el texto libre
-- **Estado:** propuesto.
+- **Estado:** **hecho en rama** (148b63c)
 - **Evidencia:** `directory/views.py` manda `search_term` (hasta 80 caracteres).
 - **Detalle:** mandar solo slugs. El término completo ya queda en LeadEvent.
+- **Detalle:** va el rubro o "sin rubro".
 
 ### SP-04 — Marca en 1.º lugar
 - **Estado:** propuesto.
@@ -81,13 +84,24 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Evidencia:** ya son eventos clave en GA4.
 
 ### SP-13 — Ficha "Asesor 001" en el sitemap
-- **Estado:** **decisión de Diego** (¿es de prueba?).
+- **Estado:** **resuelto:** es un negocio real; no se despublica (SEO_AUDIT §7)
 - **Evidencia:** `/prestadores/asesor-001-santiago/` está en vivo; no se tocó.
 
 ### SP-17 — Que el sitemap cuente la cobertura como lo hace el listado
 - **Estado:** propuesto.
 - **Detalle:** hoy cuenta por comuna base, así que una página con 1 local y 1 de cobertura se indexa pero no está en
   el sitemap. Nunca al revés.
+
+### SP-18 — Excepción: `/servicios/traslados-y-turismo/santiago/`
+- **Estado:** **decisión de Diego**.
+- **Evidencia:** es la única página que aparece por "transporte/traslado de pasajeros" (17 consultas, posiciones 12-40,
+  0 clics), y su única ficha no está indexada.
+- **Detalle:** recomiendo `LISTADOS_INDEXAR_SIEMPRE=/servicios/traslados-y-turismo/santiago/` por 28 días y volver a
+  medir.
+
+### SP-19 — Plazo de retención de LeadEvent
+- **Estado:** **decisión de Diego** (legal).
+- **Detalle:** propuesta de 12 meses; va en la política.
 
 ## P3 — Detalle
 
@@ -109,4 +123,6 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 
 ## Orden sugerido
 
-SP-01 y SP-10 (desplegar) → SP-11 (antes del 01-12) → SP-09 → SP-02 → SP-03 → SP-12 → SP-04.
+- **Publicación 1** (`seo/sprint-15-11`): SP-01, SP-10, SP-16, SP-09, SP-12 y la decisión de SP-18.
+- **Publicación 2** (`privacidad/consentimiento-ga4`): SP-11, con los textos aprobados, antes del 01-12.
+- **Después:** SP-02, SP-03, SP-04 y SP-17.

@@ -180,13 +180,15 @@ Montaje:
   ("Revisa lo siguiente para continuar").
 - 🟡 **P3:** el aviso de éxito desaparece a los 4,5 s, y trae el "último paso" (confirmar WhatsApp).
 
-## 7. Para que Diego mire
+## 7. Perfil "Asesor 001" (revisado el 15-11, segunda ronda)
 
-- `/prestadores/asesor-001-santiago/` está en el sitemap en vivo (15-11), con el title "Asesor 001: Arquitecto en
-  Santiago".
-  - El nombre parece de prueba; desde fuera no se puede saber si es real.
-  - Genera `/servicios/arquitectura/` y `/servicios/arquitectura/santiago/`.
-  - **No se tocó.**
+- `/prestadores/asesor-001-santiago/` es un **negocio real, no una cuenta de prueba**:
+  - una asesoría en patentes, resoluciones sanitarias y permisos;
+  - tiene sitio web e Instagram propios;
+  - en la ficha figura "WhatsApp confirmado el 15-11-2026" y el sello "Verificado por ServiPlace", que lo da Diego a
+    mano.
+- El único problema es el nombre visible que eligió el dueño. **No se despublica.**
+- Sugerirle su nombre comercial es decisión de Diego, porque es un mensaje a un usuario.
 
 ## 8. Línea base (para medir el 17-11, el 01-12 y 4 semanas después del deploy)
 

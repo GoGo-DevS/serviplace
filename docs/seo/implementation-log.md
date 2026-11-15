@@ -168,3 +168,76 @@ Se corrieron antes del merge, sobre 667a357.
 
 **Script:** `GoGoCRM/docs/seo-semanal/serviplace/recorrido-2026-11-15/recorrido.py`, con resultado en
 `recorrido.json` y las capturas al lado.
+
+## Segunda ronda — 15-11-2026, después de la revisión de GPT
+
+Resumen ejecutivo y puerta de publicación: `handoffs/2026-11-15-SEO-20261115-002.md`.
+
+### Integración de 5159f82 (5b8a0c4)
+
+Otra sesión subió 5159f82 (formación solo para personas). Se integró con merge, sin conflictos.
+
+### SP-09 — Enlaces del hub (e809d59)
+
+**Evidencia.** Verificado en vivo el 15-11: `/servicios/` y los grupos solo enlazaban a otros grupos.
+
+**Archivos.**
+- `directory/indexables.py`: nuevo; una sola cuenta de listados indexables.
+- `core/sitemaps.py`: lo usa.
+- `directory/views.py`: `enlaces_hub`.
+- `provider_list.html`: bloque "Por especialidad" y "Por comuna".
+
+**Excepción.** `LISTADOS_INDEXAR_SIEMPRE` (settings, variable de entorno vacía por defecto).
+
+**Prueba.** `directory/tests_hub.py`, 11 pruebas:
+- cada enlace responde 200, sin `noindex` y con canónica propia;
+- el hub está contenido en el sitemap;
+- un grupo muestra solo sus rubros;
+- toda ficha pública queda enlazada desde `/servicios/`;
+- las consultas no crecen con los perfiles (G-04);
+- la excepción, con y sin.
+
+**Al revés.** Sin el bloque fallan 4.
+
+**En vivo.**
+- `curl -s https://serviplace.cl/servicios/ | grep -A30 'Explorar el directorio'`: cada `href` tiene que estar en
+  `sitemap.xml`.
+- En Search Console, a los 14 días: las URLs "descubiertas, sin indexar" de `/servicios/` tienen que bajar.
+
+### SP-12 — `search` sin texto libre (148b63c)
+
+**Antes:** `search_term` era la búsqueda cruda.
+
+**Ahora:** va el rubro o "sin rubro". LeadEvent ya guardaba el texto saneado (`sanear_busqueda`).
+
+**Prueba.** `core/tests_analitica.py`: con un nombre y un teléfono, nada de eso llega a GA4.
+
+**Al revés.** Fallan 3.
+
+### Consentimiento de GA4 (8b83bfd, rama `privacidad/consentimiento-ga4`)
+
+**Comportamiento.**
+- gtag.js solo se baja si el visitante acepta. GPC cuenta como rechazo.
+- "Preferencias de cookies" reabre el aviso.
+- Rechazar después de aceptar corta GA4 y borra `_ga`.
+
+**Prueba.** `core/tests_consentimiento.py` (7). Al revés: fallan 5.
+
+**Navegador (Playwright, `consentimiento.py`): 14 de 14.**
+- **Al revés:** la rama SEO, que se comporta como el sitio actual, pide gtag.js sin aviso y aun con GPC.
+
+**Pendiente:**
+- aprobar el texto del aviso y la política (`propuesta-politica-privacidad.md`);
+- el plazo de retención de LeadEvent (SP-19).
+
+### Verificación final
+
+**Suite:**
+- rama 1, checkout limpio de 148b63c: **380 OK**, `check` limpio, sin migraciones pendientes;
+- rama 2: **387 OK**.
+
+**Servidor local con la rama 1:**
+- rastreo del sitemap: 66 `<loc>`, 0 fallas;
+- recorrido en el teléfono: 21 de 21.
+
+**Evidencia:** `GoGoCRM/docs/seo-semanal/serviplace/segunda-ronda-2026-11-15/`.
