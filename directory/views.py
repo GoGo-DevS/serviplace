@@ -50,6 +50,22 @@ def _resolver_rubro(rubro):
     raise Http404
 
 
+def _termino_ga4(query, categoria, rubros):
+    """El término de búsqueda que va a GA4 (SP-12, 15-11-2026).
+
+    Antes iba el texto libre tal cual (hasta 80 caracteres): si alguien buscaba
+    un nombre o un teléfono, ese dato personal llegaba a Google. Ahora va solo
+    el nombre del rubro (de la página o el que nombra la búsqueda) o
+    'sin rubro'. El texto completo, saneado, queda en LeadEvent (base propia).
+    """
+    if categoria:
+        return categoria.nombre_busqueda
+    if not query:
+        return ''
+    rubro = Category.objects.filter(pk__in=rubros).order_by('display_order', 'name').first() if rubros else None
+    return rubro.nombre_busqueda if rubro else 'sin rubro'
+
+
 def provider_list(request):
     """`/servicios/`: el directorio completo y la búsqueda por texto.
 
@@ -141,6 +157,7 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
         # La foto de portada de cada tarjeta, en una sola consulta (G-04)
         Prefetch('images', queryset=ProviderImage.objects.filter(is_cover=True), to_attr='portadas'),
         'otras_categorias', 'comunas_atendidas')
+    rubros = []
     if query:
         filtro = (
             Q(business_name__icontains=query)
@@ -198,7 +215,7 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     ga4_busqueda = None
     if (query or categoria or comuna or grupo) and not request.GET.get('page'):
         ga4_busqueda = {
-            'search_term': (query or (categoria.nombre_busqueda if categoria else '') or '')[:80],
+            'search_term': _termino_ga4(query, categoria, rubros),
             'categoria': categoria.slug if categoria else (grupo or ''),
             'comuna': comuna.slug if comuna else '',
             'resultados': total,

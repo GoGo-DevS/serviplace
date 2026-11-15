@@ -67,10 +67,31 @@ class ConIdentificador(Base):
         html = self.client.get('/servicios/gasfiteria/maipu/').content.decode()
         self.assertIn('data-ga="contacto_whatsapp"', html)
 
-    def test_una_busqueda_se_informa_con_su_termino(self):
+    def test_una_busqueda_se_informa_con_su_rubro(self):
+        # 15-11-2026 (SP-12): a GA4 va el rubro que nombra la búsqueda, no el texto libre.
         html = self.client.get('/servicios/?q=gasfiter').content.decode()
-        self.assertIn('"search_term": "gasfiter"', html)
+        self.assertEqual(self._busqueda_ga4(html)['search_term'], 'Gásfiter')
         self.assertIn("gtag('event', 'search'", html)
+
+    def _busqueda_ga4(self, html):
+        import json
+        import re
+        m = re.search(r'<script id="ga4-busqueda" type="application/json">(.*?)</script>', html, re.S)
+        self.assertIsNotNone(m, 'no está el evento search')
+        return json.loads(m.group(1))
+
+    def test_el_texto_libre_no_llega_a_ga4(self):
+        """Un nombre o un teléfono escrito en el buscador no se manda a Google."""
+        datos = self._busqueda_ga4(self.client.get('/servicios/?q=Juan+P%C3%A9rez+912345678').content.decode())
+        texto = str(datos).lower()
+        self.assertNotIn('juan', texto)
+        self.assertNotIn('912345678', texto)
+        self.assertEqual(datos['search_term'], 'sin rubro')
+
+    def test_con_rubro_y_nombre_va_solo_el_rubro(self):
+        datos = self._busqueda_ga4(self.client.get('/servicios/?q=gasfiter+juan+perez').content.decode())
+        self.assertEqual(datos['search_term'], 'Gásfiter')
+        self.assertNotIn('juan', str(datos).lower())
 
     def test_registrarse_se_informa_una_sola_vez(self):
         self.client.post(reverse('accounts:register'), {
