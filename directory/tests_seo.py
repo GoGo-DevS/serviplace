@@ -11,7 +11,7 @@ from io import StringIO
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from directory.models import Category, Commune, Provider, Region
@@ -106,6 +106,11 @@ class URLsLimpias(Base):
         self.assertEqual(p.slug, 'cerrajero-vega-maipu')
 
 
+# 15-11-2026: estas pruebas son de las reglas de SIEMPRE (sitemap, JSON-LD, conteos) y
+# usan listados de 1 perfil. Con el umbral de densidad (MIN_PERFILES_INDEXAR=2 por defecto)
+# esos listados salen del indice: se fijan en 1 para seguir probando lo mismo. El umbral
+# tiene sus propias pruebas en directory/tests_densidad.py.
+@override_settings(MIN_PERFILES_INDEXAR=1)
 class DatosEstructurados(Base):
 
     def test_la_portada_declara_la_organizacion_y_el_buscador(self):
@@ -145,6 +150,11 @@ class DatosEstructurados(Base):
         self.assertNotIn('</script><script>alert(1)', html)
 
 
+# 15-11-2026: estas pruebas son de las reglas de SIEMPRE (sitemap, JSON-LD, conteos) y
+# usan listados de 1 perfil. Con el umbral de densidad (MIN_PERFILES_INDEXAR=2 por defecto)
+# esos listados salen del indice: se fijan en 1 para seguir probando lo mismo. El umbral
+# tiene sus propias pruebas en directory/tests_densidad.py.
+@override_settings(MIN_PERFILES_INDEXAR=1)
 class SitemapYEtiquetas(Base):
 
     def setUp(self):

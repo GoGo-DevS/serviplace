@@ -214,6 +214,11 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     # serían decenas de páginas casi iguales con los mismos perfiles.
     solo_cobertura = (es_pagina_limpia and comuna is not None and total > 0
                       and not providers.filter(commune=comuna).exists())
+    # 15-11-2026: con menos de MIN_PERFILES_INDEXAR perfiles el listado sigue
+    # abierto (200) pero fuera del índice: con un solo perfil es la misma ficha
+    # bajo otro título. El sitemap aplica el mismo umbral (core/sitemaps.py).
+    poco_contenido = es_pagina_limpia and 0 < total < settings.MIN_PERFILES_INDEXAR
+    fuera_del_indice = bool(query) or vacia or solo_cobertura or poco_contenido
 
     numero = pagina.number
     canonical = path + (f'?page={numero}' if numero > 1 else '')
@@ -285,11 +290,13 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
         'meta_description': meta,
         'ga4_busqueda': ga4_busqueda,
         'canonical': settings.SITE_URL + (reverse('directory:provider_list') if query else canonical),
-        # Búsqueda libre y páginas vacías: fuera del índice, pero se siguen sus enlaces.
-        'robots': 'noindex, follow' if (query or vacia or solo_cobertura) else '',
+        # Búsqueda libre, páginas vacías, comunas con solo perfiles de cobertura y
+        # listados con muy pocos perfiles: fuera del índice, pero se siguen sus
+        # enlaces (llegan a las fichas).
+        'robots': 'noindex, follow' if fuera_del_indice else '',
         'jsonld': seo.como_script(
             seo.miga(pasos),
-            None if (query or vacia or solo_cobertura) else seo.listado(h1, path, pagina.object_list, total),
+            None if fuera_del_indice else seo.listado(h1, path, pagina.object_list, total),
         ),
     }
     return render(request, 'directory/provider_list.html', context, status=404 if vacia else 200)

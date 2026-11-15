@@ -7,8 +7,10 @@ Reglas de la auditoría de Jorge (memoria checklist-seo-tecnico):
     listados vacíos (responden 404 a propósito);
   - las pruebas piden cada <loc>; no basta con leer el generador.
 """
+from collections import Counter
+
+from django.conf import settings
 from django.contrib.sitemaps import Sitemap
-from django.db.models import Count, F, Max
 from django.urls import reverse
 
 from directory.models import Category, Provider
@@ -29,47 +31,45 @@ class StaticViewSitemap(Sitemap):
 
 
 class ListadosSitemap(Sitemap):
-    """Especialidad, grupo, comuna y especialidad×comuna con al menos un perfil
-    público. "Gásfiter en Maipú" es la página de más valor del sitio."""
+    """Especialidad, grupo, comuna y especialidad×comuna con perfiles públicos.
+    "Gásfiter en Maipú" es la página de más valor del sitio.
+
+    15-11-2026 — Solo entran los listados con al menos MIN_PERFILES_INDEXAR
+    perfiles (settings). Medido el 13-11: 60 de 80 listados tenían UN solo
+    perfil, la misma ficha repetida bajo otro título, y Google dejó 81 URLs
+    "descubiertas sin indexar" y rechazó los tres hubs. Debajo del umbral el
+    listado sigue abierto para la gente (200, con noindex, follow; ver
+    directory/views._listado), pero no se le ofrece a Google.
+
+    Se cuenta como la vista: rubro principal U otro rubro del perfil (del_rubro),
+    cada perfil una vez por rubro, grupo, comuna y rubro×comuna.
+    """
     changefreq = 'weekly'
     protocol = 'https'
 
     def items(self):
-        publicos = Provider.objects.publicos()
-        filas = []
-        for fila in publicos.values('category__slug').annotate(n=Count('id'), mod=Max('updated_at')):
-            filas.append((reverse('directory:listado_rubro', kwargs={'rubro': fila['category__slug']}), fila['mod'], 0.7))
-        for fila in publicos.values('category__group').annotate(n=Count('id'), mod=Max('updated_at')):
-            slug = Category.GROUP_SLUGS.get(fila['category__group'])
-            if slug:
-                filas.append((reverse('directory:listado_rubro', kwargs={'rubro': slug}), fila['mod'], 0.6))
-        for fila in publicos.values('commune__slug').annotate(n=Count('id'), mod=Max('updated_at')):
-            filas.append((reverse('directory:listado_comuna', kwargs={'comuna': fila['commune__slug']}), fila['mod'], 0.7))
-        for fila in (publicos.values('category__slug', 'commune__slug')
-                     .annotate(n=Count('id'), mod=Max('updated_at'))):
-            filas.append((reverse('directory:listado_rubro_comuna',
-                                  kwargs={'rubro': fila['category__slug'], 'comuna': fila['commune__slug']}),
-                          fila['mod'], 0.9))
-        # Los otros rubros de cada perfil también abren listados (no vacíos).
-        vistas = {f[0] for f in filas}
-        otros = (Provider.otras_categorias.through.objects.filter(provider__in=publicos)
-                 .exclude(category=F('provider__category')).order_by())
-        nuevas = []
-        for fila in otros.values('category__slug').annotate(mod=Max('provider__updated_at')):
-            nuevas.append((reverse('directory:listado_rubro', kwargs={'rubro': fila['category__slug']}), fila['mod'], 0.7))
-        for fila in otros.values('category__group').annotate(mod=Max('provider__updated_at')):
-            slug = Category.GROUP_SLUGS.get(fila['category__group'])
-            if slug:
-                nuevas.append((reverse('directory:listado_rubro', kwargs={'rubro': slug}), fila['mod'], 0.6))
-        for fila in otros.values('category__slug', 'provider__commune__slug').annotate(mod=Max('provider__updated_at')):
-            nuevas.append((reverse('directory:listado_rubro_comuna',
-                                   kwargs={'rubro': fila['category__slug'], 'comuna': fila['provider__commune__slug']}),
-                           fila['mod'], 0.9))
-        for fila in nuevas:
-            if fila[0] not in vistas:
-                filas.append(fila)
-                vistas.add(fila[0])
-        return sorted(filas)
+        minimo = max(1, int(getattr(settings, 'MIN_PERFILES_INDEXAR', 1)))
+        conteo, ultima, prioridad = Counter(), {}, {}
+
+        def sumar(url, fecha, prio):
+            conteo[url] += 1
+            ultima[url] = max(ultima[url], fecha) if url in ultima else fecha
+            prioridad[url] = prio
+
+        publicos = (Provider.objects.publicos().select_related('category', 'commune')
+                    .prefetch_related('otras_categorias'))
+        for p in publicos:
+            categorias = {p.category, *p.otras_categorias.all()}
+            for c in categorias:
+                sumar(reverse('directory:listado_rubro', kwargs={'rubro': c.slug}), p.updated_at, 0.7)
+                sumar(reverse('directory:listado_rubro_comuna', kwargs={'rubro': c.slug, 'comuna': p.commune.slug}),
+                      p.updated_at, 0.9)
+            for grupo in {c.group for c in categorias}:
+                slug = Category.GROUP_SLUGS.get(grupo)
+                if slug:
+                    sumar(reverse('directory:listado_rubro', kwargs={'rubro': slug}), p.updated_at, 0.6)
+            sumar(reverse('directory:listado_comuna', kwargs={'comuna': p.commune.slug}), p.updated_at, 0.7)
+        return sorted((url, ultima[url], prioridad[url]) for url, n in conteo.items() if n >= minimo)
 
     def location(self, item):
         return item[0]

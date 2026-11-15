@@ -13,7 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.management import call_command
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -26,6 +26,11 @@ from directory.models import Category, Commune, Provider, Region
 User = get_user_model()
 
 
+# 15-11-2026: estas pruebas son de las reglas de SIEMPRE (sitemap, JSON-LD, conteos) y
+# usan listados de 1 perfil. Con el umbral de densidad (MIN_PERFILES_INDEXAR=2 por defecto)
+# esos listados salen del indice: se fijan en 1 para seguir probando lo mismo. El umbral
+# tiene sus propias pruebas en directory/tests_densidad.py.
+@override_settings(MIN_PERFILES_INDEXAR=1)
 class VariosRubros(TestCase):
 
     def setUp(self):

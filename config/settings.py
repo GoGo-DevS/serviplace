@@ -67,6 +67,13 @@ SITE_URL = os.environ.get('SITE_URL', '').rstrip('/') or (
     f'https://{RENDER_EXTERNAL_HOSTNAME}' if RENDER_EXTERNAL_HOSTNAME else 'http://127.0.0.1:8000'
 )
 
+# 15-11-2026 — Cuántos perfiles públicos necesita un listado (rubro, grupo, comuna
+# o rubro×comuna) para ofrecérselo a Google: entra al sitemap y va sin noindex.
+# Debajo, la página sigue abierta para la gente con "noindex, follow". Medido el
+# 13-11: 60 de 80 listados tenían 1 solo perfil (la misma ficha bajo otro título).
+# 1 = el comportamiento anterior. Se ajusta por variable de entorno, sin tocar código.
+MIN_PERFILES_INDEXAR = max(1, int(os.environ.get('MIN_PERFILES_INDEXAR', '2')))
+
 
 # Application definition
 

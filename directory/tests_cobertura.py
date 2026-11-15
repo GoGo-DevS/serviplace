@@ -18,7 +18,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from core.antispam import HONEYPOT_FIELD, TIMESTAMP_FIELD
@@ -115,6 +115,10 @@ class Cobertura(Base):
         nombres = [p.business_name for p in self.listado(self.cerrillos).context['providers']]
         self.assertEqual(nombres, ['Zeta Local', 'Alfa Cobertura'], 'el de la comuna antes, aunque el alfabeto diga otra cosa')
 
+    # Prueba la regla de cobertura, no la de densidad: con el umbral de 2
+    # (MIN_PERFILES_INDEXAR, 15-11) la comuna base con un solo perfil también
+    # quedaría fuera, por otro motivo. Ver directory/tests_densidad.py.
+    @override_settings(MIN_PERFILES_INDEXAR=1)
     def test_una_comuna_solo_con_cobertura_queda_fuera_del_indice(self):
         self.publicar(comunas_atendidas=[self.cerrillos.pk])
         r = self.listado(self.cerrillos)
@@ -123,6 +127,19 @@ class Cobertura(Base):
         self.assertEqual(self.listado(self.maipu).context['robots'], '', 'su comuna base sí se indexa')
         self.otro('Local Cerrillos', self.cerrillos)
         self.assertEqual(self.listado(self.cerrillos).context['robots'], '', 'con uno de la comuna, se indexa')
+
+    @override_settings(MIN_PERFILES_INDEXAR=2)
+    def test_con_umbral_2_la_cobertura_suma_pero_sola_no_indexa(self):
+        """Las dos reglas juntas (15-11): solo cobertura = fuera; 1 de la comuna
+        + 1 de cobertura = 2 perfiles en pantalla = se indexa; la comuna base con
+        un perfil queda fuera por densidad. Y nada de eso entra al sitemap con noindex."""
+        self.publicar(comunas_atendidas=[self.cerrillos.pk])
+        self.assertEqual(self.listado(self.cerrillos).context['robots'], 'noindex, follow')
+        self.assertEqual(self.listado(self.maipu).context['robots'], 'noindex, follow', 'Maipú: un solo perfil')
+        self.otro('Local Cerrillos', self.cerrillos)
+        self.assertEqual(self.listado(self.cerrillos).context['robots'], '', '1 de la comuna + 1 de cobertura')
+        xml = self.client.get('/sitemap.xml').content.decode()
+        self.assertNotIn('/servicios/gasfiteria/maipu/', xml)
 
     def test_la_tarjeta_dice_que_atiende_y_desde_donde(self):
         self.publicar(comunas_atendidas=[self.cerrillos.pk])
