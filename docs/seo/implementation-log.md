@@ -241,3 +241,18 @@ Otra sesión subió 5159f82 (formación solo para personas). Se integró con mer
 - recorrido en el teléfono: 21 de 21.
 
 **Evidencia:** `GoGoCRM/docs/seo-semanal/serviplace/segunda-ronda-2026-11-15/`.
+
+### Integración de ebe7478 (16-11, merge 9478157)
+
+**Qué pasó.** Otra sesión subió ebe7478: el registro sale bien de un 403 de CSRF y pide solo correo y una clave.
+Toca tres archivos que el sprint también toca: `config/settings.py`, `core/views.py` y `templates/base.html`.
+El merge no tuvo conflictos.
+
+**Por qué importa.** `/sumate/` y el botón del pie mandan a quien no tiene cuenta a ese mismo registro (SP-10).
+
+**Verificación:**
+- **Suite:** rama 1, **397 OK**; rama 2 (merge 31b6508), **404 OK**. `check` limpio y sin migraciones pendientes.
+- **Recorrido en el teléfono, rama 1:** 21 de 21 con el formulario nuevo: `/sumate/?ref` → registro → Publicar →
+  ficha. El script ahora llena usuario y segunda clave solo si existen
+  (`GoGoCRM/docs/seo-semanal/serviplace/tercera-ronda-2026-11-16/`).
+- **Consentimiento en el navegador, rama 2:** 14 de 14.
