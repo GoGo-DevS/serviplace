@@ -256,3 +256,18 @@ El merge no tuvo conflictos.
   ficha. El script ahora llena usuario y segunda clave solo si existen
   (`GoGoCRM/docs/seo-semanal/serviplace/tercera-ronda-2026-11-16/`).
 - **Consentimiento en el navegador, rama 2:** 14 de 14.
+
+### SP-20 y SP-17 (16-11, rama `seo/sp20-conjuntos`)
+
+- **Qué cambia:** `directory/indexables.py` pasa a calcular un mapa de todos los listados (rubro, grupo, comuna,
+  rubro × comuna y grupo × comuna) contando como la vista (base, cobertura y toda la región), con el motivo de cada
+  noindex: `solo_cobertura`, `umbral` o `conjunto_repetido`. La vista (`directory/views._listado`), el sitemap y el
+  hub usan esa decisión. El hub enlaza, en lugar de un rubro que salió por SP-20, el listado que se indexa en su lugar.
+- **Pruebas al revés:** `directory/tests_conjuntos.py` (13). Con `indexables.py` y la vista de 6c5dc1f fallan 7 de las
+  12 de la primera versión (las que miden la regla y la coherencia página/sitemap). Las 5 que pasan cuidan que no se
+  excluya de más: servicios distintos con las mismas personas, padre con más perfiles, comuna distinta, canónica y
+  perfiles visibles en el repetido, robots.txt sin bloquear `/servicios/`. La de coherencia destapó un caso real: un
+  rubro × comuna con un perfil de toda la región salía indexable sin estar en el sitemap.
+- **Pruebas viejas ajustadas:** `tests_densidad` (en/maipu/ ahora es repetido de gasfiteria/maipu/) y `tests_hub`
+  (dos perfiles más en el fixture para que gasfiteria/ y en/maipu/ sean distintos; Kine Dos pasa a Maipú).
+- **Suite:** 410 OK. `check` limpio, sin migraciones.

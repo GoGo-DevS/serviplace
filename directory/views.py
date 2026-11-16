@@ -236,7 +236,14 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     # bajo otro título. El sitemap aplica el mismo umbral (core/sitemaps.py).
     poco_contenido = (es_pagina_limpia and 0 < total < settings.MIN_PERFILES_INDEXAR
                       and not indexables.es_excepcion(path))
-    fuera_del_indice = bool(query) or vacia or solo_cobertura or poco_contenido
+    # SP-20 (16-11-2026): si muestra exactamente los mismos perfiles que un
+    # listado emparentado más específico (o que el elegido en
+    # LISTADOS_INDEXAR_SIEMPRE), sigue abierto pero fuera del índice. La decisión
+    # vive en directory/indexables.py, la misma que arma el sitemap y el hub.
+    datos_indexables = indexables.mapa() if es_pagina_limpia or not (query or categoria or comuna) else None
+    fila = datos_indexables.get(path) if (datos_indexables is not None and es_pagina_limpia) else None
+    repetido = fila is not None and fila.motivo == indexables.CONJUNTO_REPETIDO
+    fuera_del_indice = bool(query) or vacia or solo_cobertura or poco_contenido or repetido
 
     numero = pagina.number
     canonical = path + (f'?page={numero}' if numero > 1 else '')
@@ -305,7 +312,7 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
         # SP-09 (15-11-2026): /servicios/ y los grupos enlazaban solo a otros
         # grupos; a los rubros y comunas se llegaba por el filtro (formulario),
         # que Google no envía. Solo se enlaza lo indexable (lo mismo que el sitemap).
-        'enlaces_hub': (indexables.enlaces_del_hub(grupo if grupo else None)
+        'enlaces_hub': (indexables.enlaces_del_hub(grupo if grupo else None, datos=datos_indexables)
                         if not (query or categoria or comuna) else None),
         # Guías de confianza del rubro (verificar registro de salud, licencia SEC)
         'guias_rubro': guias.para_rubro(categoria.slug) if categoria else [],

@@ -57,7 +57,8 @@ class Densidad(Base):
     def test_el_sitemap_aplica_el_mismo_umbral(self):
         locs = self._locs()
         self.assertIn('/servicios/gasfiteria/maipu/', locs)         # 2 (principal + otro rubro)
-        self.assertIn('/servicios/en/maipu/', locs)                 # 2 en la comuna
+        # 2 en la comuna, pero SP-20 (16-11): son los mismos 2 de gasfiteria/maipu/, que es la que se indexa.
+        self.assertNotIn('/servicios/en/maipu/', locs)
         self.assertNotIn('/servicios/kinesiologia/la-florida/', locs)  # 1
         self.assertNotIn('/servicios/en/la-florida/', locs)         # 1 público (el importado no cuenta)
         self.assertIn('/servicios/kinesiologia/', locs)             # 2 en el rubro

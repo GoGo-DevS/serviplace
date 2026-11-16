@@ -29,6 +29,19 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
   - GA4 va a medir menos; LeadEvent sigue midiendo en el servidor.
 - **Detalle:** borrador de la política en `propuesta-politica-privacidad.md`. En navegador: 14 de 14.
 
+### SP-20 — Listados con el mismo conjunto de perfiles que uno emparentado
+- **Estado:** hecho en la rama `seo/sp20-conjuntos` (sobre la publicación 1), **sin publicar**. Aprobado por GPT SEO
+  TRYHARD el 16-11 solo para preparación local.
+- **Evidencia:** jev-seo del 16-11 en producción. 92 de 113 listados indexables se repartían en 31 grupos con el mismo
+  conjunto, y con SP-01 igual sobrevivían 7 (un grupo y su rubro, o un rubro y su comuna, con las mismas personas).
+- **Regla:** entre listados emparentados con el mismo conjunto se indexa uno: el que esté en
+  `LISTADOS_INDEXAR_SIEMPRE` o, si no hay, el de mejor preferencia (servicio en comuna > servicio > comuna > grupo en
+  comuna > grupo). Los demás: 200, `noindex, follow`, fuera del sitemap. Servicios distintos con las mismas personas
+  (diseño gráfico y edición de video) no están emparentados y siguen indexables. No se aplica por "tener 1 perfil": eso
+  es SP-01.
+- **Simulado sobre el rastreo de producción:** 6 URL salen por SP-20; de ellas, 2 tienen impresiones en GSC desde agosto
+  (`/servicios/transporte-y-traslados/` 7, solo la consulta "serviplace"; `/servicios/contabilidad/` 1).
+
 ## P1 — Alto impacto
 
 ### SP-16 — Redirecciones a WhatsApp fuera del rastreo
@@ -88,9 +101,11 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Evidencia:** `/prestadores/asesor-001-santiago/` está en vivo; no se tocó.
 
 ### SP-17 — Que el sitemap cuente la cobertura como lo hace el listado
-- **Estado:** propuesto.
+- **Estado:** hecho en la rama `seo/sp20-conjuntos` junto con SP-20, **sin publicar**. Ampliado el 16-11: los
+  listados de grupo × comuna que pasan la regla también entran al sitemap (jev-seo encontró 21 indexables fuera de él).
 - **Detalle:** hoy cuenta por comuna base, así que una página con 1 local y 1 de cobertura se indexa pero no está en
-  el sitemap. Nunca al revés.
+  el sitemap. Nunca al revés. Ahora la vista, el sitemap y el hub usan la misma decisión (`directory/indexables.mapa`),
+  y una prueba recorre cada listado: noindex en la página si y solo si está fuera del sitemap.
 
 ### SP-18 — Excepción: `/servicios/traslados-y-turismo/santiago/`
 - **Estado:** **decisión de Diego**.
@@ -125,4 +140,5 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 
 - **Publicación 1** (`seo/sprint-15-11`): SP-01, SP-10, SP-16, SP-09, SP-12 y la decisión de SP-18.
 - **Publicación 2** (`privacidad/consentimiento-ga4`): SP-11, con los textos aprobados, antes del 01-12.
-- **Después:** SP-02, SP-03, SP-04 y SP-17.
+- **Publicación 1b** (`seo/sp20-conjuntos`, encima de la 1): SP-20 y SP-17. Se decide con GPT y Diego.
+- **Después:** SP-02, SP-03 y SP-04.

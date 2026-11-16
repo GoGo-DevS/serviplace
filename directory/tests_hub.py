@@ -15,6 +15,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 
+from directory.models import Category, Commune
 from directory.tests_seo import Base
 
 MARCA_HUB = 'aria-label="Explorar el directorio"'
@@ -39,6 +40,11 @@ class EnlacesDelHub(Base):
         self._perfil('Gasfitería Uno', self.gasfiter, self.maipu)
         self._perfil('Gasfitería Dos', self.gasfiter, self.maipu)
         self._perfil('Kine Florida', self.kine, self.florida)        # 1 perfil: no indexable
+        # SP-20 (16-11): sin estos dos, gasfiteria/ y en/maipu/ mostrarían los mismos
+        # perfiles que gasfiteria/maipu/ y saldrían del índice. Con ellos cada uno es distinto.
+        pudahuel = Commune.objects.create(region=self.maipu.region, name='Pudahuel', slug='pudahuel', is_active=True)
+        self._perfil('Gasfitería Pudahuel', self.gasfiter, pudahuel)
+        self._perfil('Electricista Maipú', Category.objects.get(slug='electricidad'), self.maipu)
 
     def _locs(self):
         xml = self.client.get('/sitemap.xml').content.decode()
@@ -70,7 +76,9 @@ class EnlacesDelHub(Base):
         self.assertLessEqual(enlaces, self._locs())
 
     def test_un_grupo_enlaza_solo_sus_rubros(self):
-        self._perfil('Kine Dos', self.kine, self.florida)             # kinesiología pasa a 2
+        # kinesiología pasa a 2, en otra comuna: si los dos estuvieran en La Florida,
+        # kinesiologia/ sería igual a kinesiologia/la-florida/ y el hub enlazaría esa (SP-20).
+        self._perfil('Kine Dos', self.kine, self.maipu)
         hogar = _hub(self.client.get('/servicios/hogar-y-oficios/').content.decode())
         salud = _hub(self.client.get('/servicios/salud-y-bienestar/').content.decode())
         self.assertIn('/servicios/gasfiteria/', hogar)
