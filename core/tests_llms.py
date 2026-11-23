@@ -7,7 +7,7 @@ from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from core import guias
 from directory.models import Category, Commune, Provider, Region
@@ -36,9 +36,14 @@ class LlmsTxt(TestCase):
         self.assertIn('no cobra comisión', texto)
         self.assertIn('/servicios/', texto)
 
+    @override_settings(MIN_PERFILES_INDEXAR=2)
     def test_lista_solo_los_rubros_con_perfiles_publicados(self):
+        """23-11-2026: el rubro con un perfil sigue en la lista, pero sin enlace,
+        porque su listado tiene noindex (ver core/tests_llms_indexables.py)."""
         texto = self.client.get('/llms.txt').content.decode()
-        self.assertIn('/servicios/gasfiteria/): 1 perfil', texto)
+        gasfiteria = Category.objects.get(slug='gasfiteria').nombre_busqueda
+        self.assertIn(f'- {gasfiteria}: 1 perfil', texto)
+        self.assertNotIn('/servicios/gasfiteria/', texto)
         self.assertNotIn('/servicios/kinesiologia/', texto)
 
     def test_lista_las_paginas_por_especialidad_para_quien_quiere_publicar(self):

@@ -235,3 +235,46 @@ def enlaces_del_hub(grupo=None, limite=24, datos=None):
     comunas = sorted((f for f in datos.values() if f.tipo == 'comuna' and f.indexable),
                      key=orden) if grupo is None else []
     return {'rubros': rubros[:limite], 'comunas': comunas[:limite]}
+
+
+def rubros_para_asistentes(datos=None):
+    """Qué se lista por rubro en /llms.txt (decisión del 23-11-2026).
+
+    Lo que se le cuenta a un asistente con IA y lo que se posiciona en Google
+    son decisiones distintas: un rubro con un solo perfil existe en ServiPlace y
+    al asistente le sirve saberlo, aunque su listado no esté en el índice. Pero
+    un ENLACE en /llms.txt es una recomendación, así que nunca apunta a un
+    listado con noindex. Por cada rubro con perfiles públicos:
+
+    - su listado, si es indexable;
+    - si salió por SP-20, el listado que se indexa en su lugar (igual que el hub);
+    - si no, sus listados por comuna que sí son indexables (las excepciones,
+      como SP-18 con /servicios/traslados-y-turismo/santiago/);
+    - si no tiene ninguna página indexable, el rubro va sin enlace.
+
+    Devuelve (enlaces, sin_pagina): dos listas de Listado. Los rubros con más
+    perfiles primero; a igual cantidad, por nombre.
+    """
+    datos = mapa() if datos is None else datos
+    orden = lambda f: (-f.n, f.nombre.lower())
+    hijos = defaultdict(list)
+    for f in datos.values():
+        if f.tipo == 'rubro_comuna' and f.indexable:
+            for padre in f.padres:
+                hijos[padre].append(f)
+    enlaces, sin_pagina, vistos = [], [], set()
+    for f in sorted((f for f in datos.values() if f.tipo == 'rubro'), key=orden):
+        reemplazo = datos.get(f.igual_a) if f.motivo == CONJUNTO_REPETIDO else None
+        if f.indexable:
+            destinos = [f]
+        elif reemplazo is not None and reemplazo.indexable and reemplazo.tipo in ('rubro', 'rubro_comuna'):
+            destinos = [reemplazo]
+        else:
+            destinos = sorted(hijos.get(f.url, ()), key=orden)
+        if not destinos:
+            sin_pagina.append(f)
+        for d in destinos:
+            if d.url not in vistos:
+                vistos.add(d.url)
+                enlaces.append(d)
+    return enlaces, sin_pagina

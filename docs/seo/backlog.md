@@ -108,11 +108,34 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
   y una prueba recorre cada listado: noindex en la página si y solo si está fuera del sitemap.
 
 ### SP-18 — Excepción: `/servicios/traslados-y-turismo/santiago/`
-- **Estado:** **decisión de Diego**.
+- **Estado:** **decidido el 23-11-2026** (GPT SEO, aprobado por Diego): se mantiene indexable. Hecho en
+  `seo/sp20-rebase-2311`, **sin publicar**.
 - **Evidencia:** es la única página que aparece por "transporte/traslado de pasajeros" (17 consultas, posiciones 12-40,
-  0 clics), y su única ficha no está indexada.
-- **Detalle:** recomiendo `LISTADOS_INDEXAR_SIEMPRE=/servicios/traslados-y-turismo/santiago/` por 28 días y volver a
-  medir.
+  0 clics). Al 21-11: 76 impresiones en 28 días, posición media 24.
+- **Detalle:** excepción fija en `config/settings.py` (`LISTADOS_INDEXAR_SIEMPRE_FIJOS`), no por variable de entorno,
+  para que una variable mal puesta en Render no la borre. No cambia el umbral de SP-01 ni la regla de SP-20 para
+  ninguna otra página (`core/tests_llms_indexables.py`).
+- **Condición:** el único perfil (VOA Chile) tiene su base en Santiago. Si la cambiara a otra comuna, la página
+  quedaría como "solo cobertura" y saldría del índice igual: la excepción no salva ese caso.
+- **Pendiente:** el texto de la página es la plantilla del rubro×comuna ("1 perfil de traslados y turismo que atiende
+  en Santiago. Revisa qué hace cada uno, cómo atiende y su formación"). Un texto propio del rubro necesita aprobación.
+- **Medir:** a los 28 días de publicada, impresiones y posición de "transporte de pasajeros".
+
+### SP-21 — `/llms.txt` alineado con la indexación
+- **Estado:** **decidido el 23-11-2026** (GPT SEO, aprobado por Diego). Hecho en `seo/sp20-rebase-2311`, **sin
+  publicar**.
+- **Evidencia:** el `/llms.txt` de `main` (20-11) enlazaba cada rubro a `/servicios/<rubro>/`, también los que tienen
+  noindex por el umbral o por SP-20.
+- **Regla:** lo que se le cuenta a un asistente con IA y lo que se posiciona en Google son decisiones distintas.
+  - Un **enlace** en `/llms.txt` es una recomendación: nunca apunta a un listado con noindex.
+  - Un rubro repetido por SP-20 enlaza el listado que se indexa en su lugar (igual que el hub).
+  - Un rubro bajo el umbral enlaza sus listados por comuna que sí son indexables (como SP-18).
+  - Un rubro sin ninguna página indexable **se nombra sin enlace** ("Otros servicios con perfiles publicados"). No se
+    borra: que el servicio exista le sirve al asistente.
+- **Excepción documentada:** "Publicar gratis" sigue enlazando `/cuenta/registro/`, que lleva noindex por ser un
+  formulario. Es una acción para el profesional, no una página para posicionar. Decisión pendiente de GPT si prefiere
+  enlazar `/profesionales/` en su lugar.
+- **Código:** `directory/indexables.rubros_para_asistentes()`, la misma decisión del sitemap, el hub y el noindex.
 
 ### SP-19 — Plazo de retención de LeadEvent
 - **Estado:** **decisión de Diego** (legal).

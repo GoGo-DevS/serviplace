@@ -127,12 +127,21 @@ def llms_txt(request):
     le recomendó ServiPlace buscando en Google. Este archivo (formato llms.txt) les
     dice qué es el sitio, qué comprueba y dónde están las páginas que importan.
     Solo rubros con perfiles publicados y ningún dato de personas.
+
+    23-11-2026 (decisión de GPT SEO y Diego): los listados enlazados salen de la
+    misma decisión que el sitemap (directory/indexables.py). Ningún enlace apunta
+    a un listado con noindex (repetido por SP-20 o bajo el umbral). Los rubros
+    sin página indexable se nombran sin enlace: que el servicio exista le sirve
+    al asistente aunque no queramos posicionar ese listado en Google.
     """
     from django.http import HttpResponse
+    from directory import indexables
     base = settings.SITE_URL.rstrip('/')
-    rubros = (Provider.objects.publicos()
-              .values('category__slug', 'category__name', 'category__seo_nombre')
-              .annotate(n=Count('id')).order_by('-n', 'category__name'))
+    enlaces, sin_pagina = indexables.rubros_para_asistentes()
+
+    def perfiles(n):
+        return f"{n} {'perfil' if n == 1 else 'perfiles'}"
+
     lineas = [
         '# ServiPlace',
         '',
@@ -152,10 +161,16 @@ def llms_txt(request):
         '## Buscar un profesional',
         f'- [Todos los servicios]({base}/servicios/)',
     ]
-    for r in rubros:
-        nombre = r['category__seo_nombre'] or r['category__name']
-        url = base + reverse('directory:listado_rubro', kwargs={'rubro': r['category__slug']})
-        lineas.append(f"- [{nombre}]({url}): {r['n']} {'perfil' if r['n'] == 1 else 'perfiles'}")
+    for f in enlaces:
+        lineas.append(f'- [{f.nombre}]({base}{f.url}): {perfiles(f.n)}')
+    if sin_pagina:
+        lineas += [
+            '',
+            '## Otros servicios con perfiles publicados',
+            'Tienen pocos perfiles por ahora y su listado no está en el índice de Google. Se buscan desde '
+            'Todos los servicios.',
+        ]
+        lineas += [f'- {f.nombre}: {perfiles(f.n)}' for f in sin_pagina]
     # 25-11-2026: ChatGPT ya trae profesionales (GA4: chatgpt.com desde el 15-11,
     # 3 de los 4 registros del 22 al 24-11) y los manda a /profesionales/<rubro>/.
     # Esas páginas no estaban en este archivo: se listan todas las que existen,

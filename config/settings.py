@@ -73,11 +73,19 @@ SITE_URL = os.environ.get('SITE_URL', '').rstrip('/') or (
 # 13-11: 60 de 80 listados tenían 1 solo perfil (la misma ficha bajo otro título).
 # 1 = el comportamiento anterior. Se ajusta por variable de entorno, sin tocar código.
 MIN_PERFILES_INDEXAR = max(1, int(os.environ.get('MIN_PERFILES_INDEXAR', '2')))
-# Excepciones documentadas al umbral (rutas, separadas por coma, p. ej.
-# "/servicios/traslados-y-turismo/santiago/"): se indexan con 1 perfil. Vacío
-# por defecto; cada excepción se justifica en docs/seo/backlog.md con datos de
-# Search Console. No salva una página vacía (sigue 404) ni de solo cobertura.
-LISTADOS_INDEXAR_SIEMPRE = frozenset(
+# Excepciones documentadas al umbral: se indexan aunque tengan 1 perfil. Cada
+# una se justifica en docs/seo/backlog.md con datos de Search Console. No salva
+# una página vacía (sigue 404) ni de solo cobertura, y entre listados con el
+# mismo conjunto (SP-20) la excepción es la que se indexa.
+# Fijas en el código, para que una variable de entorno mal puesta no las borre:
+# - SP-18 (decidido el 23-11-2026): /servicios/traslados-y-turismo/santiago/ es
+#   la única página que aparece por "transporte de pasajeros" (76 impresiones
+#   del 24-10 al 21-11, posición media 24). Se vuelve a medir a los 28 días.
+LISTADOS_INDEXAR_SIEMPRE_FIJOS = frozenset({
+    '/servicios/traslados-y-turismo/santiago/',
+})
+# Más rutas por variable de entorno, separadas por coma (se suman a las fijas).
+LISTADOS_INDEXAR_SIEMPRE = LISTADOS_INDEXAR_SIEMPRE_FIJOS | frozenset(
     p.strip() for p in os.environ.get('LISTADOS_INDEXAR_SIEMPRE', '').split(',') if p.strip()
 )
 
