@@ -68,6 +68,31 @@
   {% for evento in ga4_eventos %}<script>gtag('event', '{{ evento|escapejs }}');</script>{% endfor %}
   {% if ga4_busqueda %}{{ ga4_busqueda|json_script:"ga4-busqueda" }}<script>gtag('event', 'search', JSON.parse(document.getElementById('ga4-busqueda').textContent));</script>{% endif %}
   {% endif %}
+  {% if clarity_id %}
+  {% comment %}
+  Microsoft Clarity (27-11-2026), diferido igual que GA4 para no pesar en la
+  primera carga del celular: la cola clarity() se arma altiro y el script baja
+  con la primera interacción o a los 3,5 s. Sin CLARITY_ID no se imprime nada.
+  {% endcomment %}
+  <script>
+    (function (c, i) {
+      c.clarity = c.clarity || function () { (c.clarity.q = c.clarity.q || []).push(arguments); };
+      var cargado = false;
+      function cargar() {
+        if (cargado) return;
+        cargado = true;
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.clarity.ms/tag/' + i;
+        document.head.appendChild(s);
+      }
+      ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (e) {
+        c.addEventListener(e, cargar, { once: true, passive: true });
+      });
+      c.addEventListener('load', function () { setTimeout(cargar, 3500); });
+    })(window, '{{ clarity_id|escapejs }}');
+  </script>
+  {% endif %}
   {% block extra_head %}{% endblock %}
 </head>
 <body>

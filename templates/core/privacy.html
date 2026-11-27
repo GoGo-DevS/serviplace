@@ -23,6 +23,7 @@
       <h2>3. Google Analytics</h2>
       <p>Usamos Google Analytics 4 para medir cuántas personas visitan el sitio, desde dónde llegan y qué páginas sirven. Google usa cookies para eso (<code>_ga</code> y <code>_ga_*</code>) y procesa los datos en sus servidores. No le enviamos las páginas privadas: el panel de tu cuenta, la edición de tu perfil ni el inicio de sesión.</p>
       <p>Si no quieres que te midan, puedes bloquear las cookies de terceros en tu navegador o instalar el <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">complemento de inhabilitación de Google Analytics</a>. El sitio funciona igual.</p>
+      {% if clarity_id %}<p id="clarity">También usamos Microsoft Clarity para ver cómo se usa el sitio (mapas de calor y grabaciones de la navegación) y así arreglar lo que confunde. Clarity oculta lo que escribes en los formularios, usa cookies propias (<code>_clck</code> y <code>_clsk</code>) y tampoco recibe las páginas privadas.</p>{% endif %}
 
       <h2>4. Si publicas tu perfil</h2>
       <ul>
@@ -44,6 +45,7 @@
         <li><strong>Render</strong> (servidor del sitio) y <strong>Neon</strong> (base de datos), en Estados Unidos.</li>
         <li><strong>Cloudflare</strong> (dominio, seguridad y almacenamiento de las fotos de los perfiles).</li>
         <li><strong>Google</strong> (Google Analytics, ver punto 3).</li>
+        {% if clarity_id %}<li><strong>Microsoft</strong> (Clarity, ver punto 3).</li>{% endif %}
       </ul>
 
       <h2>8. Cookies</h2>

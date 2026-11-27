@@ -261,6 +261,9 @@ CONTACT_EMAIL = os.environ.get('CONTACT_EMAIL', 'contacto@serviplace.cl')
 # "ServiPlace" (559460692) en la cuenta GoGoDevS de diegodinamarca.a. En Render
 # se mide aunque el Blueprint no haya sincronizado la variable; en local, nunca.
 GA4_MEASUREMENT_ID = os.environ.get('GA4_MEASUREMENT_ID', 'G-RLX75T8KGM' if ON_RENDER else '').strip()
+# Microsoft Clarity (27-11-2026): mapas de calor y grabaciones. Vacío = no se carga.
+# El ID lo da el proyecto de Clarity (clarity.microsoft.com) y va en Render > Environment.
+CLARITY_ID = os.environ.get('CLARITY_ID', '').strip()
 GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
 GOOGLE_MAPS_REGION = 'CL'
 

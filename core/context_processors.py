@@ -6,16 +6,27 @@ from django.conf import settings
 RUTAS_SIN_ANALITICA = ('/cuenta/dashboard/', '/cuenta/metricas/', '/cuenta/mi-perfil/', '/cuenta/login/')
 
 
-def _ga4_id(request):
-    ga4 = settings.GA4_MEASUREMENT_ID
-    if not ga4 or request.path.startswith(RUTAS_SIN_ANALITICA):
-        return ''
+def _se_mide(request):
+    if request.path.startswith(RUTAS_SIN_ANALITICA):
+        return False
     if settings.ADMIN_URL and request.path.startswith('/' + settings.ADMIN_URL):
-        return ''
+        return False
     usuario = getattr(request, 'user', None)
     if usuario is not None and usuario.is_authenticated and usuario.is_staff:
-        return ''  # las visitas de Diego no son tráfico
-    return ga4
+        return False  # las visitas de Diego no son tráfico
+    return True
+
+
+def _ga4_id(request):
+    ga4 = settings.GA4_MEASUREMENT_ID
+    return ga4 if ga4 and _se_mide(request) else ''
+
+
+def _clarity_id(request):
+    """Microsoft Clarity (27-11-2026): mapas de calor y grabaciones, para ver cómo
+    navegan los que llegan desde ChatGPT. Misma regla que GA4: vacío no carga nada."""
+    clarity = getattr(settings, 'CLARITY_ID', '')
+    return clarity if clarity and _se_mide(request) else ''
 
 
 def sitio(request):
@@ -24,6 +35,7 @@ def sitio(request):
         # cuando corresponde (página 2 de un listado, búsqueda → /servicios/).
         'canonical_por_defecto': settings.SITE_URL + request.path,
         'ga4_id': _ga4_id(request),
+        'clarity_id': _clarity_id(request),
         # Eventos que se dispararon en el paso anterior (registro, publicar) y
         # se informan UNA vez en la página siguiente.
         'ga4_eventos': request.session.pop('ga4_eventos', []) if hasattr(request, 'session') else [],
