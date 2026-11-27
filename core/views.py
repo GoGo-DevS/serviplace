@@ -16,7 +16,7 @@ from directory.catalogo import categorias_por_grupo, perfiles_por_rubro
 from directory.models import Category, Commune, Provider, ProviderImage, Region
 from leads.models import LeadEvent
 from directory import seo
-from core import guias, profesiones
+from core import guias, preguntas_frecuentes, profesiones
 from leads.registro import registrar
 
 
@@ -129,6 +129,10 @@ def llms_txt(request):
         'electricidad y climatización, revisada en el buscador público de la SEC) y registro de la '
         'Superintendencia de Salud (rubros de salud). Publicar es gratis.',
         '',
+        # 27-11-2026: ChatGPT leía /terminos-de-uso para saber si es gratis o cobra comisión.
+        f'Respuestas cortas (gratis, comisión, contacto, sellos, cómo publicar): '
+        f'[Preguntas frecuentes]({base}{reverse("core:preguntas_frecuentes")})',
+        '',
         '## Buscar un profesional',
         f'- [Todos los servicios]({base}/servicios/)',
     ]
@@ -169,6 +173,7 @@ def llms_txt(request):
         '',
         '## Sobre ServiPlace',
         f'- [Sobre el proyecto]({base}{reverse("core:about")})',
+        f'- [Preguntas frecuentes]({base}{reverse("core:preguntas_frecuentes")})',
         f'- [Seguridad y confianza]({base}{reverse("core:trust_and_safety")})',
         f'- [Contacto]({base}{reverse("core:contact")})',
         '',
@@ -204,6 +209,31 @@ def para_profesionales(request):
             'og_description': 'Crea tu perfil profesional gratis y recibe consultas directo en tu WhatsApp.',
         },
     )
+
+
+def preguntas(request):
+    """`/preguntas-frecuentes/` (27-11-2026): si es gratis, si cobra comisión, cómo
+    se contacta a un profesional y qué comprueba cada sello. Contenido y fuentes en
+    core/preguntas_frecuentes.py; ChatGPT entraba por los términos buscando esto."""
+    path = request.path
+    titulo = 'Preguntas frecuentes sobre ServiPlace'
+    descripcion = ('ServiPlace es gratis y no cobra comisión. Cómo contactar a un profesional, qué comprueba '
+                   'cada sello y cómo publicar tus servicios.')
+    enlazadas = [
+        (p, r, [(texto, reverse(nombre)) for texto, nombre in enlaces])
+        for p, r, enlaces in preguntas_frecuentes.PREGUNTAS
+    ]
+    return render(request, 'core/preguntas_frecuentes.html', {
+        'preguntas': enlazadas,
+        'actualizado': preguntas_frecuentes.ACTUALIZADO,
+        'page_title': 'Preguntas frecuentes: ServiPlace es gratis y sin comisión',
+        'meta_description': descripcion,
+        'jsonld': seo.como_script(
+            seo.miga([('Inicio', '/'), ('Preguntas frecuentes', path)]),
+            seo.pagina(titulo, path, descripcion),
+            seo.preguntas(preguntas_frecuentes.pares()),
+        ),
+    })
 
 
 def about(request):

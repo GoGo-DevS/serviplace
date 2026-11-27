@@ -16,6 +16,7 @@ urlpatterns = [
     path('contacto/', views.contact, name='contact'),
     path('seguridad-y-confianza/', views.trust_and_safety, name='trust_and_safety'),
     path('terminos-de-uso/', views.terms, name='terms'),
+    path('preguntas-frecuentes/', views.preguntas, name='preguntas_frecuentes'),
     path('privacidad/', views.privacy, name='privacy'),
     path('links/', views.links, name='links'),
 ]

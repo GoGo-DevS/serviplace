@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% comment %}
+/preguntas-frecuentes/ (27-11-2026). Contenido y fuente de cada respuesta en
+core/preguntas_frecuentes.py. Las preguntas van a la vista (h2 + párrafo), no
+plegadas: es la página que leen los asistentes con IA para contestar si
+ServiPlace es gratis o cobra comisión, y el JSON-LD repite exactamente esto.
+{% endcomment %}
+<section class="page-header">
+  <div class="container py-4">
+    <nav class="miga" aria-label="Estás en">
+      <ol>
+        <li><a href="{% url 'core:home' %}">Inicio</a></li>
+        <li><span aria-current="page">Preguntas frecuentes</span></li>
+      </ol>
+    </nav>
+    <h1 class="h2 mt-3 mb-2">Preguntas frecuentes sobre ServiPlace</h1>
+    <p class="lead listado-intro mb-1">ServiPlace es un directorio chileno de maestros y profesionales independientes. Es gratis, no cobra comisión y le escribes directo al profesional por WhatsApp.</p>
+    <p class="text-muted mb-0" style="font-size:.85rem">Actualizado el {{ actualizado }}.</p>
+  </div>
+</section>
+
+<section class="container py-5 preguntas-frecuentes" style="max-width:820px">
+  {% for pregunta, respuesta, enlaces in preguntas %}
+  <article class="mb-4">
+    <h2 class="h5 mb-2">{{ pregunta }}</h2>
+    <p class="mb-1">{{ respuesta }}</p>
+    {% if enlaces %}<p class="mb-0" style="font-size:.9rem">{% for texto, url in enlaces %}<a href="{{ url }}">{{ texto }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  </article>
+  {% endfor %}
+
+  <div class="d-flex flex-wrap gap-2 mt-4">
+    <a class="btn btn-primary" href="{% url 'directory:provider_list' %}">Buscar un profesional</a>
+    <a class="btn btn-outline-primary" href="{% url 'accounts:register' %}?desde=preguntas-frecuentes">Publicar mis servicios gratis</a>
+  </div>
+</section>
+{% endblock %}
