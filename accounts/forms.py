@@ -64,6 +64,30 @@ def limpiar_texto(valor, permitir_saltos=False):
     return valor.strip()
 
 
+# 27-11-2026: una ficha quedó con el nombre "Mi nombre es Damián soy personal
+# trainer y ofrezco entrenamiento personalizado a domicilio o online". El nombre
+# es el título de la página en Google, la URL (el slug no cambia después) y el
+# encabezado de la tarjeta y de la historia de Instagram: ahí se ve cortado.
+# Se frena solo lo que es claramente una presentación. Medido contra los 41
+# nombres publicados ese día: solo cae ese. "Nombre | lo que hace (Comuna)"
+# (82 caracteres, 11 palabras) sigue pasando, y "Soy ..." también, porque hay
+# marcas que empiezan así.
+NOMBRE_MAX_PALABRAS = 12
+NOMBRE_MAX_LARGO = 90
+_NOMBRE_PRESENTACION = re.compile(
+    r'^\s*(hola\b|mi nombre es\b|me llamo\b)|\bofrezc|\bofrecemos\b', re.IGNORECASE)
+NOMBRE_ERROR = ('Aquí va solo tu nombre o el de tu negocio, por ejemplo Camila Rojas Kinesiología. '
+                'Lo que haces y cómo trabajas va más abajo, en la descripción.')
+
+
+def nombre_parece_presentacion(nombre):
+    """True si el texto es una presentación y no un nombre."""
+    nombre = ' '.join((nombre or '').split())
+    return bool(len(nombre) > NOMBRE_MAX_LARGO
+                or len(nombre.split()) > NOMBRE_MAX_PALABRAS
+                or _NOMBRE_PRESENTACION.search(nombre))
+
+
 def normalizar_movil(valor):
     """Devuelve dígitos 569XXXXXXXX o '' si no es un móvil chileno."""
     digitos = ''.join(ch for ch in (valor or '') if ch.isdigit())
@@ -437,7 +461,10 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
 
     # Sanitización: se guarda texto plano. Django escapa al mostrar.
     def clean_business_name(self):
-        return limpiar_texto(self.cleaned_data['business_name'])
+        nombre = limpiar_texto(self.cleaned_data['business_name'])
+        if nombre_parece_presentacion(nombre):
+            raise forms.ValidationError(NOMBRE_ERROR)
+        return nombre
 
     def clean_contact_name(self):
         return limpiar_texto(self.cleaned_data['contact_name'])
