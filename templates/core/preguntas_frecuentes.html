@@ -30,6 +30,9 @@ ServiPlace es gratis o cobra comisión, y el JSON-LD repite exactamente esto.
   </article>
   {% endfor %}
 
+  {# 01-12-2026: de vuelta a las guías que explican cómo comprobar los dos sellos oficiales #}
+  <p class="mb-0" style="font-size:.95rem">Antes de contratar: <a href="{% url 'core:guia' 'verificar-registro-profesional-de-salud' %}">cómo saber si un médico o profesional de la salud está registrado</a> · <a href="{% url 'core:guia' 'verificar-instalador-sec' %}">cómo saber si un instalador está autorizado por la SEC</a>.</p>
+
   <div class="d-flex flex-wrap gap-2 mt-4">
     <a class="btn btn-primary" href="{% url 'directory:provider_list' %}">Buscar un profesional</a>
     <a class="btn btn-outline-primary" href="{% url 'accounts:register' %}?desde=preguntas-frecuentes">Publicar mis servicios gratis</a>

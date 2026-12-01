@@ -419,24 +419,40 @@ def guia(request, slug):
     path = request.path
     mismas = [g for g in guias.GUIAS if g['slug'] != slug and g['publico'] == datos['publico']]
     otras = [g for g in guias.GUIAS if g['slug'] != slug and g['publico'] != datos['publico']]
-    # Especialidades de la guía: a su listado si tiene perfiles (si no, ese
-    # listado es 404 a propósito); a la página para profesionales si no.
-    rubros = []
+    # Especialidades de la guía: a la página para profesionales de cada una (abajo)
+    # y, en la barra lateral, a sus listados INDEXABLES. 01-12-2026: antes se
+    # enlazaba /servicios/<rubro>/ con que tuviera un perfil, aunque ese listado
+    # llevara noindex (umbral SP-01 o conjunto repetido SP-20). Ahora la misma
+    # regla del hub y de /llms.txt (indexables.destinos_indexables_por_rubro).
+    rubros, listados = [], []
     if datos['rubros']:
+        from directory import indexables
         con_perfiles = perfiles_por_rubro(Provider.objects.publicos())
+        destinos = indexables.destinos_indexables_por_rubro()
+        vistos = set()
         for categoria in Category.objects.filter(slug__in=datos['rubros'], is_active=True).order_by('name'):
             rubros.append({'categoria': categoria, 'n': con_perfiles.get(categoria.slug, 0)})
+            url_rubro = reverse('directory:listado_rubro', kwargs={'rubro': categoria.slug})
+            for d in destinos.get(url_rubro, ()):
+                if d.url not in vistos:
+                    vistos.add(d.url)
+                    listados.append(d)
+    preguntas = datos.get('preguntas') or []
     registrar(request, LeadEvent.PAGE_VIEW, origen=f'guia-{slug}'[:120])
     return render(request, f'guias/{slug}.html', {
         'guia': datos,
         'relacionadas': (mismas + otras)[:4],
         'rubros': rubros,
+        'listados': listados,
+        'preguntas': preguntas,
         'page_title': f"{datos['title']} | ServiPlace",
         'meta_description': datos['meta'],
         'og_type': 'article',
         'jsonld': seo.como_script(
             seo.miga([('Inicio', '/'), ('Guías', reverse('core:guias')), (datos['titulo'], path)]),
             seo.articulo(datos, path),
+            # FAQPage solo si la guía trae preguntas, y con el mismo texto que se ve.
+            seo.preguntas(preguntas),
         ),
     })
 

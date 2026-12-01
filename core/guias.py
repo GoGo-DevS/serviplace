@@ -10,20 +10,53 @@ El cuerpo de cada guía vive en templates/guias/<slug>.html. Los datos legales
 están verificados contra fuentes oficiales (SII, ChileAtiende, Superintendencia
 de Salud, SEC) el 18-10-2026; las fuentes van citadas al final de cada guía.
 Al cambiar un dato, actualizar `actualizada`.
+
+`preguntas` (opcional, 01-12-2026): pares (pregunta, respuesta) en texto plano.
+Se muestran a la vista al final de la guía (guias/_preguntas.html) y son el
+FAQPage del JSON-LD, con el mismo texto: lo que lee Google es lo que se ve.
 """
 from datetime import date
 
 GUIAS = [
     {
+        # 01-12-2026 (tanda SEO): la guía con más impresiones del sitio (374 en 28 días,
+        # posición 15,5). Suma la búsqueda "cómo saber si un médico está registrado" sin
+        # sacar del title ni del H1 lo que ya le trae impresiones: "registro",
+        # "profesional(es) de (la) salud" y "registrado". Línea base por consulta, tomada
+        # antes del cambio, en GoGoCRM:
+        # docs/seo-semanal/2026-12-01/datos/serviplace-linea-base-guia-salud.json
         'slug': 'verificar-registro-profesional-de-salud',
         'publico': 'vecinos',
-        'titulo': 'Cómo verificar si un profesional de la salud está registrado',
-        'title': 'Verificar el registro de un profesional de salud',
-        'meta': 'Paso a paso para comprobar en el registro de la Superintendencia de Salud que un kinesiólogo, psicólogo, nutricionista o enfermera tiene su título.',
-        'resumen': 'En Chile, los profesionales de la salud aparecen en un registro público y gratuito de la Superintendencia de Salud. Se consulta con el nombre o el RUT y toma un minuto.',
+        'titulo': 'Cómo saber si un médico o profesional de la salud está registrado',
+        'title': 'Registro de médicos y profesionales de salud',
+        'meta': ('Busca por nombre o RUT en el registro de la Superintendencia de Salud y verifica si un médico, '
+                 'enfermera, psicólogo u otro profesional está registrado.'),
+        'resumen': ('En Chile, médicos, enfermeras, psicólogos y los demás profesionales de la salud aparecen en '
+                    'un registro público y gratuito de la Superintendencia de Salud. Se busca por nombre o por RUT '
+                    'y toma un minuto.'),
         'rubros': ['kinesiologia', 'psicologia', 'nutricion', 'fonoaudiologia', 'terapia-ocupacional', 'enfermeria', 'podologia'],
+        # Fuentes, revisadas el 01-12-2026: el buscador de rnpi.superdesalud.gob.cl (una sola
+        # casilla "Buscar" y la lupa; con números busca RUT o número de registro, con letras el
+        # nombre; el nombre abre la ficha) y "Conozca el Registro Nacional de Prestadores
+        # Individuales de Salud" en superdesalud.gob.cl (la lista de profesiones).
+        'preguntas': [
+            ('¿Cómo busco a un médico por nombre?',
+             'Entra a rnpi.superdesalud.gob.cl, el Registro Nacional de Prestadores Individuales de Salud, '
+             'escribe su nombre y sus dos apellidos en la casilla Buscar y haz clic en la lupa. Si aparece, haz '
+             'clic en su nombre para ver su título, sus especialidades y su número de registro. Con el RUT la '
+             'búsqueda es más precisa.'),
+            ('¿Qué hago si no aparece?',
+             'Revisa cómo escribiste el nombre o el RUT: un dígito o un apellido distinto basta para no encontrar '
+             'nada. Si sigue sin aparecer, pídele su nombre completo tal como figura en su título y su número de '
+             'registro. Un profesional titulado puede explicarte por qué no lo encuentras; si la respuesta es '
+             'vaga, busca a otra persona.'),
+            ('¿El registro sirve para psicólogos y enfermeras?',
+             'Sí. Además de médicos y dentistas, incluye a enfermeras, matronas, tecnólogos médicos, psicólogos, '
+             'kinesiólogos, farmacéuticos y químicos farmacéuticos, bioquímicos, nutricionistas, fonoaudiólogos, '
+             'terapeutas ocupacionales, técnicos en salud y auxiliares.'),
+        ],
         'publicada': date(2026, 10, 18),
-        'actualizada': date(2026, 10, 18),
+        'actualizada': date(2026, 12, 1),
     },
     {
         'slug': 'verificar-instalador-sec',

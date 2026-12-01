@@ -63,9 +63,11 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
 - **Detalle:** cualquier texto nuevo se entrega como propuesta para aprobación; no se inventan datos.
 
 ### SP-03 — Guías a primera página
-- **Estado:** propuesto.
-- **Evidencia:** la guía de salud tiene 149 impr. (pos. 18,9) y la SEC 56 (pos. 19,4).
+- **Estado:** guía de salud implementada el 01-12-2026 (rama `seo/sp20-sobre-main-0112`, sin publicar); la SEC sigue propuesta.
+- **Evidencia:** la guía de salud tiene 149 impr. (pos. 18,9) y la SEC 56 (pos. 19,4). Al 01-12: salud 374 impr., pos. 15,5, 2 clics en 28 días (02 al 29-11).
 - **Detalle:** datos verificables, FAQ visible y enlaces a destinos indexables.
+- **Hecho en salud (01-12):** title «Registro de médicos y profesionales de salud», H1 «Cómo saber si un médico o profesional de la salud está registrado» (suma «médico» y conserva «registro», «profesional(es) de (la) salud» y «registrado»), bloque «Buscar a un médico por nombre o por RUT» escrito mirando rnpi.superdesalud.gob.cl, tres preguntas visibles = FAQPage, la barra lateral solo enlaza listados indexables (`indexables.destinos_indexables_por_rubro`, con los listados por comuna propios del rubro antes que `igual_a` de SP-20) y `/preguntas-frecuentes/` enlaza la guía. Pruebas: `core/tests_guia_salud.py`.
+- **Medición (15-12):** por consulta contra la línea base de GoGoCRM `docs/seo-semanal/2026-12-01/datos/serviplace-linea-base-guia-salud.json` (grupos médico, enfermera, psicólogo, RNPI/Superintendencia y profesional de salud general).
 
 ### SP-12 — `search` no manda a GA4 el texto libre
 - **Estado:** **hecho en rama** (148b63c)

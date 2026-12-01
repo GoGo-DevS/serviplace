@@ -33,9 +33,9 @@ los datos (título, resumen, fechas, público) en core/guias.py.
           <p class="guia-lateral-titulo">Busca a alguien en tu comuna</p>
           <p>Perfiles de maestros y profesionales con su formación a la vista. Les escribes directo por WhatsApp.</p>
           <a class="btn btn-primary w-100" href="{% url 'directory:provider_list' %}">Buscar servicios</a>
-          {% if rubros %}
+          {% if listados %}{# 01-12-2026: solo listados indexables (core.views.guia) #}
           <ul class="guia-rubros">
-            {% for r in rubros %}{% if r.n %}<li><a href="{{ r.categoria.get_absolute_url }}">{{ r.categoria.name }}</a> <span>{{ r.n }}</span></li>{% endif %}{% endfor %}
+            {% for l in listados %}<li><a href="{{ l.url }}">{{ l.nombre }}</a> <span>{{ l.n }}</span></li>{% endfor %}
           </ul>
           {% endif %}
           {% else %}

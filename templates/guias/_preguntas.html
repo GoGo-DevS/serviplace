@@ -1,0 +1,14 @@
+{% comment %}
+Preguntas de una guía (01-12-2026). Salen de `preguntas` en core/guias.py, igual
+que el FAQPage del JSON-LD (core.views.guia): a la vista y sin plegar, con el
+mismo texto. Una guía sin preguntas no imprime nada.
+{% endcomment %}
+{% if preguntas %}
+<section class="guia-preguntas">
+<h2>Preguntas frecuentes</h2>
+{% for pregunta, respuesta in preguntas %}
+<h3>{{ pregunta }}</h3>
+<p>{{ respuesta }}</p>
+{% endfor %}
+</section>
+{% endif %}

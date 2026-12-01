@@ -257,20 +257,10 @@ def rubros_para_asistentes(datos=None):
     """
     datos = mapa() if datos is None else datos
     orden = lambda f: (-f.n, f.nombre.lower())
-    hijos = defaultdict(list)
-    for f in datos.values():
-        if f.tipo == 'rubro_comuna' and f.indexable:
-            for padre in f.padres:
-                hijos[padre].append(f)
+    por_rubro = destinos_indexables_por_rubro(datos)
     enlaces, sin_pagina, vistos = [], [], set()
     for f in sorted((f for f in datos.values() if f.tipo == 'rubro'), key=orden):
-        reemplazo = datos.get(f.igual_a) if f.motivo == CONJUNTO_REPETIDO else None
-        if f.indexable:
-            destinos = [f]
-        elif reemplazo is not None and reemplazo.indexable and reemplazo.tipo in ('rubro', 'rubro_comuna'):
-            destinos = [reemplazo]
-        else:
-            destinos = sorted(hijos.get(f.url, ()), key=orden)
+        destinos = por_rubro[f.url]
         if not destinos:
             sin_pagina.append(f)
         for d in destinos:
@@ -278,3 +268,47 @@ def rubros_para_asistentes(datos=None):
                 vistos.add(d.url)
                 enlaces.append(d)
     return enlaces, sin_pagina
+
+
+def destinos_indexables_por_rubro(datos=None):
+    """{URL del listado de un rubro: [Listado indexables que lo representan]}.
+
+    La regla de /llms.txt (SP-21), en un solo lugar para que la usen también las
+    guías (01-12-2026): un enlace nunca apunta a un listado con noindex.
+
+    - su listado, si es indexable;
+    - si no, sus propios listados por comuna que sean indexables (el que SP-20
+      indexa en su lugar, o las excepciones como SP-18), con más perfiles primero;
+    - si no tiene ninguno, el listado que SP-20 indexa en su lugar;
+    - si no tiene ninguna página indexable, lista vacía.
+
+    01-12-2026: los hijos van antes que `igual_a`. Cuando un mismo perfil ofrece
+    varios rubros (el suegro de Diego: construcción, gasfitería, electricidad y
+    soldadura en Maipú), SP-20 deja indexables los cuatro listados por comuna y
+    marca `igual_a` con el primero por orden alfabético para todo el grupo: el
+    rubro Gasfitería terminaba enlazando «Maestro constructor en Maipú».
+
+    Solo trae los rubros con al menos un perfil público (los que están en el mapa).
+    """
+    datos = mapa() if datos is None else datos
+    orden = lambda f: (-f.n, f.nombre.lower())
+    hijos = defaultdict(list)
+    for f in datos.values():
+        if f.tipo == 'rubro_comuna' and f.indexable:
+            for padre in f.padres:
+                hijos[padre].append(f)
+    salida = {}
+    for f in datos.values():
+        if f.tipo != 'rubro':
+            continue
+        reemplazo = datos.get(f.igual_a) if f.motivo == CONJUNTO_REPETIDO else None
+        propios = sorted(hijos.get(f.url, ()), key=orden)
+        if f.indexable:
+            salida[f.url] = [f]
+        elif propios:
+            salida[f.url] = propios
+        elif reemplazo is not None and reemplazo.indexable and reemplazo.tipo in ('rubro', 'rubro_comuna'):
+            salida[f.url] = [reemplazo]
+        else:
+            salida[f.url] = []
+    return salida

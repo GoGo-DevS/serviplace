@@ -1,7 +1,34 @@
 {% extends "guias/_guia.html" %}
 {% block cuerpo %}
-<p>Para saber si un kinesiólogo, psicólogo, nutricionista, enfermera u otro profesional de la salud está habilitado para ejercer en Chile, se consulta el <strong>Registro Nacional de Prestadores Individuales de Salud (RNPI)</strong> de la Superintendencia de Salud. Es público y gratuito, y cualquier persona puede buscar ahí por nombre o por RUT.</p>
-<p>El registro te dice si esa persona está legalmente autorizada para ejercer su profesión. En el caso de médicos y dentistas, también muestra las especialidades que tienen certificadas. Revisarlo antes de la primera sesión es simple y te saca de encima la duda más importante.</p>
+{% comment %}
+01-12-2026: la guía responde "cómo saber si un médico está registrado" y "buscar
+médico por nombre" (Search Console, 28 días). El bloque "Buscar a un médico por
+nombre o por RUT" se escribió mirando el registro ese día: un solo buscador
+(casilla "Buscar" y la lupa; el nombre de cada resultado abre su ficha). Lo que
+muestra la ficha sale de la página del trámite en superdesalud.gob.cl y de
+ChileAtiende (ficha 3511); el aviso del Decreto N° 18/2025, del propio
+rnpi.superdesalud.gob.cl. Las preguntas del final viven en core/guias.py.
+{% endcomment %}
+<p>Para saber si un médico, una enfermera, un psicólogo u otro profesional de la salud está habilitado para ejercer en Chile, se consulta el <strong>Registro Nacional de Prestadores Individuales de Salud (RNPI)</strong> de la Superintendencia de Salud. Es público y gratuito, y cualquier persona puede buscar ahí por nombre o por RUT.</p>
+<p>El registro te dice si esa persona está legalmente autorizada para ejercer su profesión. En el caso de médicos y dentistas, también muestra las especialidades que tienen certificadas. Revisarlo antes de la primera consulta es simple y te saca de encima la duda más importante.</p>
+
+<h2>Buscar a un médico por nombre o por RUT</h2>
+<p>El registro tiene un solo buscador. Entra a <a href="https://rnpi.superdesalud.gob.cl/" target="_blank" rel="noopener">rnpi.superdesalud.gob.cl</a>, escribe en la casilla «Buscar» y haz clic en la lupa:</p>
+<ul>
+<li><strong>Por nombre:</strong> escribe el nombre y los dos apellidos. Con un nombre común, los apellidos son los que acotan el resultado.</li>
+<li><strong>Por RUT:</strong> escribe el RUT de la persona. Es la búsqueda más precisa. También puedes buscar por su número de registro, si te lo dio.</li>
+</ul>
+<p>Los resultados salen en una tabla con el RUN, el nombre, el número de registro, la región donde trabaja, sus títulos y sus especialidades. Al lado puedes filtrar por título (Médico Cirujano, Enfermeras(os), Psicólogos, Kinesiólogos y los demás) y, al hacer clic en el nombre, se abre la ficha de esa persona.</p>
+
+<h3>Qué muestra la ficha del registro</h3>
+<ul>
+<li>Nombre completo y RUN, sexo, nacionalidad y fecha de nacimiento.</li>
+<li>Su título profesional, con la fecha en que se lo otorgaron y la entidad que lo entregó. Si estudió en el extranjero, el reconocimiento o la revalidación del título.</li>
+<li>La especialidad o subespecialidad que tenga certificada, con la entidad que la certificó, su fecha y su vigencia.</li>
+<li>El número y la fecha de su inscripción en el registro.</li>
+</ul>
+<p>Desde la ficha se descarga el certificado de inscripción, que también se puede pedir en una oficina de la Superintendencia de Salud. Si alguien te muestra un certificado, su validez se comprueba en el <a href="https://emisorcertificados.superdesalud.gob.cl/ValidacionCertificados/" target="_blank" rel="noopener">validador de certificados de la Superintendencia de Salud</a>.</p>
+<p>Si una especialidad aparece con la vigencia vencida, no saques conclusiones apuradas: el propio registro avisa que el Decreto N° 18/2025 del Minsal prorrogó automáticamente las certificaciones vencidas, sin que el profesional tenga que hacer ningún trámite.</p>
 
 <h2>Por qué vale la pena revisarlo</h2>
 <p>Cuando contratas a alguien de la salud, muchas veces esa persona entra a tu casa o atiende a alguien de tu familia: a tu mamá después de una operación, a tu hijo que necesita apoyo con el habla, a ti con una lesión. Es una relación de confianza, y lo mínimo es saber que tiene el título que dice tener.</p>
@@ -54,11 +81,15 @@
 <p>Si encuentras al profesional en internet, el orden práctico es este: primero miras su perfil, después lo buscas en el registro y recién ahí le escribes para coordinar. En ServiPlace los profesionales de la salud pueden mostrar su número de registro en el perfil, así que puedes comprobarlo antes de escribirles. Puedes partir por el <a href="{% url 'directory:provider_list' %}">buscador de servicios</a> y elegir tu comuna.</p>
 <p>Ese número lo declara el propio profesional, así que la comprobación en el RNPI la sigues haciendo tú. Hay más ideas para contratar con tranquilidad en la página de <a href="{% url 'core:trust_and_safety' %}">seguridad y confianza</a>.</p>
 
+{% include "guias/_preguntas.html" %}
+
 <section class="guia-fuentes">
 <h2>Fuentes</h2>
 <ul>
 <li><a href="https://rnpi.superdesalud.gob.cl/" target="_blank" rel="noopener">Registro Nacional de Prestadores Individuales de Salud (RNPI), Superintendencia de Salud</a></li>
-<li><a href="https://www.superdesalud.gob.cl/" target="_blank" rel="noopener">Superintendencia de Salud</a></li>
+<li><a href="https://www.superdesalud.gob.cl/tramites/registro-nacional-de-prestadores-individuales-de-salud/" target="_blank" rel="noopener">Trámite: Registro Nacional de Prestadores Individuales de Salud, Superintendencia de Salud</a></li>
+<li><a href="https://www.superdesalud.gob.cl/orientacion-en-salud/conozca-el-registro-nacional-de-prestadores-individuales-de-salud/" target="_blank" rel="noopener">Conozca el Registro Nacional de Prestadores Individuales de Salud, Superintendencia de Salud</a></li>
+<li><a href="https://www.chileatiende.gob.cl/fichas/3511-consultar-el-registro-nacional-de-prestadores-individuales-de-salud" target="_blank" rel="noopener">Consultar el Registro Nacional de Prestadores Individuales de Salud, ChileAtiende</a></li>
 </ul>
 </section>
 {% endblock %}
