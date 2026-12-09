@@ -286,6 +286,15 @@ GA4_MEASUREMENT_ID = os.environ.get('GA4_MEASUREMENT_ID', 'G-RLX75T8KGM' if ON_R
 # Microsoft Clarity (27-11-2026): mapas de calor y grabaciones. Vacío = no se carga.
 # El ID lo da el proyecto de Clarity (clarity.microsoft.com) y va en Render > Environment.
 CLARITY_ID = os.environ.get('CLARITY_ID', '').strip()
+
+# Historias de Instagram automáticas (09-12-2026, directory/instagram.py).
+# Vacías = apagado: no se llama a Instagram. IG_USER_ID es el id de la cuenta
+# profesional de ServiPlace e IG_ACCESS_TOKEN el token largo de "Instagram API
+# with Instagram Login" (permiso instagram_business_content_publish). Se pegan
+# a mano en Render; nunca en el repo. El token renovado queda en la base.
+IG_USER_ID = os.environ.get('IG_USER_ID', '').strip()
+IG_ACCESS_TOKEN = os.environ.get('IG_ACCESS_TOKEN', '').strip()
+IG_GRAPH_VERSION = os.environ.get('IG_GRAPH_VERSION', 'v23.0').strip()
 GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
 GOOGLE_MAPS_REGION = 'CL'
 

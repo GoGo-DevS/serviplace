@@ -24,6 +24,24 @@
   </div>
 
   <div class="detail-block">
+    {% comment %}09-12-2026: la historia sale sola al confirmar el WhatsApp de quien marcó la casilla. Aquí quedan las que no salieron.{% endcomment %}
+    <h2>Historias de Instagram por publicar <small class="text-muted">{{ historias_pendientes|length }}</small></h2>
+    {% if not ig_conectado %}<p class="form-text"><b>Instagram no está conectado:</b> faltan IG_USER_ID e IG_ACCESS_TOKEN en Render. Mientras tanto no se publica nada.</p>
+    {% else %}<p class="form-text">Salen solas al confirmar el WhatsApp de quien marcó la casilla. Aquí quedan las que fallaron y las de quien la marcó después de confirmado.</p>{% endif %}
+    {% for p in historias_pendientes %}
+    <div class="comprobacion-fila">
+      <div><a href="{{ p.get_absolute_url }}" target="_blank" rel="noopener"><b>{{ p.business_name }}</b></a>
+        <span class="text-muted">· {% if p.instagram %}@{{ p.instagram }}{% else %}sin Instagram, sale sin mención{% endif %}</span>
+        {% if p.historia_ig.error %}<br><span class="text-muted">Intento {{ p.historia_ig.intentos }}: {{ p.historia_ig.error }}</span>{% endif %}</div>
+      {% if ig_conectado %}<form method="post">{% csrf_token %}<input type="hidden" name="perfil" value="{{ p.pk }}"><input type="hidden" name="accion" value="historia">
+        <button class="btn btn-primary btn-sm" type="submit">Publicar historia</button></form>{% endif %}
+    </div>
+    {% empty %}<p class="mb-0 text-muted">Nada pendiente.</p>{% endfor %}
+    {% if historias_publicadas %}<p class="form-text mt-3 mb-1"><b>Últimas publicadas:</b></p>
+    <p class="mb-0">{% for h in historias_publicadas %}{{ h.provider.business_name }} ({{ h.publicada_en|date:"d-m H:i" }}{% if h.con_mencion %}, @{{ h.con_mencion }}{% endif %}){% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  </div>
+
+  <div class="detail-block">
     {% comment %}11-11-2026: "Hazte verificado" promete que el equipo revisó y confirmó los datos. Se da ficha por ficha.{% endcomment %}
     <h2>Verificado por revisar <small class="text-muted">{{ por_verificar|length }}</small></h2>
     <p class="form-text">El público lee «tus datos fueron revisados y confirmados por el equipo». Verifica solo si el WhatsApp está confirmado y comprobaste que el negocio existe: lo conoces, o su sitio o Instagram calzan con la ficha.</p>

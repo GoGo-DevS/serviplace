@@ -1,7 +1,8 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import Category, Commune, Provider, ProviderApplication, ProviderImage, ProviderReport, Region
+from .models import (Category, Commune, HistoriaInstagram, Provider, ProviderApplication, ProviderImage,
+                     ProviderReport, Region)
 
 
 @admin.register(Region)
@@ -80,11 +81,23 @@ class ProviderAdmin(admin.ModelAdmin):
         ('Sellos (se dan desde /cuenta/comprobaciones/)', {'fields': (
             'whatsapp_codigo', 'whatsapp_confirmado_en', 'registro_salud_comprobado_en', 'licencia_sec_comprobada_en',
         )}),
+        ('Historias de Instagram', {'fields': ('instagram', 'historia_ig_autorizada')}),
         ('Estado del perfil', {'fields': ('is_verified', 'is_featured', 'is_active', 'data_status', 'owner', 'claimed_at')}),
         ('Suscripción', {'fields': ('subscription_status', 'subscription_expires_at')}),
         ('Trazabilidad de fuente', {'fields': ('source_name', 'source_url', 'source_notes')}),
         ('Métricas', {'fields': ('views_count', 'whatsapp_clicks_count', 'created_at', 'updated_at')}),
     )
+
+
+@admin.register(HistoriaInstagram)
+class HistoriaInstagramAdmin(admin.ModelAdmin):
+    """Solo para mirar: las historias se publican desde /cuenta/comprobaciones/."""
+    list_display = ('provider', 'publicada_en', 'con_mencion', 'intentos', 'error')
+    search_fields = ('provider__business_name', 'con_mencion')
+    readonly_fields = ('provider', 'intentos', 'media_id', 'con_mencion', 'error', 'creada_en', 'publicada_en')
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(ProviderImage)

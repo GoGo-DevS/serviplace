@@ -292,6 +292,11 @@ class Provider(models.Model):
     # misma entidad (van al schema como sameAs).
     website = models.URLField('sitio web', max_length=200, blank=True)
     instagram = models.CharField('Instagram', max_length=30, blank=True, help_text='Solo el usuario, sin @.')
+    # 09-12-2026 — Diego: "automatizar subir y etiquetar a los prestadores que se
+    # vayan registrando, por historias". Es un uso nuevo de sus datos (Ley
+    # 21.719): solo con la casilla marcada. Ver directory/instagram.py.
+    historia_ig_autorizada = models.BooleanField(
+        'acepta que ServiPlace comparta su ficha en sus historias de Instagram', default=False)
     attends_home = models.BooleanField('atiende a domicilio', default=False)
     attends_office = models.BooleanField('atiende en consulta o local', default=False)
     attends_online = models.BooleanField('atiende online', default=False)
@@ -700,3 +705,48 @@ class ProviderReport(models.Model):
     @property
     def is_resolved(self):
         return self.resolved_at is not None
+
+
+class HistoriaInstagram(models.Model):
+    """La historia con la ficha en el Instagram de ServiPlace (09-12-2026).
+
+    Una por ficha (OneToOne): una ficha nunca se publica dos veces, aunque se
+    confirme el WhatsApp de nuevo o se aprete dos veces el botón. Se da por
+    publicada SOLO con el id que devuelve Instagram al publicar (media_id): sin
+    esa prueba, cuenta como intento fallido y queda el error.
+    """
+    MAX_INTENTOS = 3
+
+    provider = models.OneToOneField(Provider, on_delete=models.CASCADE, related_name='historia_ig')
+    intentos = models.PositiveSmallIntegerField(default=0)
+    media_id = models.CharField(max_length=40, blank=True)
+    con_mencion = models.CharField('usuario etiquetado', max_length=30, blank=True)
+    error = models.TextField(blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    publicada_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'historia de Instagram'
+        verbose_name_plural = 'historias de Instagram'
+
+    def __str__(self):
+        return f'Historia de {self.provider}'
+
+    @property
+    def publicada(self):
+        return bool(self.media_id)
+
+
+class CredencialInstagram(models.Model):
+    """El token de Instagram ya renovado (09-12-2026). Uno solo.
+
+    El token largo de Instagram dura 60 días y se renueva con una llamada; la
+    variable de entorno no se puede reescribir desde la app, así que el token
+    renovado se guarda aquí. Si Diego pega un token nuevo en IG_ACCESS_TOKEN,
+    `huella_env` deja de calzar y se vuelve a partir del de la variable.
+    No va al admin: es un secreto.
+    """
+    token = models.TextField()
+    huella_env = models.CharField(max_length=64)
+    renovado_en = models.DateTimeField()
+    vence_en = models.DateTimeField(null=True, blank=True)

@@ -14,8 +14,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from core.antispam import excede_limite_ip, ip_cliente
+from directory import instagram
 from directory.forms import ProviderReportForm
-from directory.models import Provider, ProviderReport
+from directory.models import HistoriaInstagram, Provider, ProviderReport
 from leads.models import LeadEvent
 from leads.registro import registrar
 
@@ -304,10 +305,19 @@ def comprobaciones(request):
                 Provider.objects.filter(pk=provider.pk).update(is_verified=dar)
                 messages.success(request, f'{"Verificado" if dar else "Quitado el verificado"}: {provider.business_name}.')
             return redirect('accounts:comprobaciones')
+        if request.POST.get('accion') == 'historia' and provider:
+            # El botón de "Historias de Instagram por publicar": reintenta aunque
+            # ya se hayan gastado los intentos automáticos.
+            _avisar_historia(request, provider, forzar=True)
+            return redirect('accounts:comprobaciones')
         if campo and provider:
             dar = request.POST.get('accion') != 'quitar'
             Provider.objects.filter(pk=provider.pk).update(**{campo: timezone.now() if dar else None})
             messages.success(request, f'{"Listo" if dar else "Quitado"}: {provider.business_name}.')
+            if campo == 'whatsapp_confirmado_en' and dar:
+                # 09-12-2026: confirmar el WhatsApp es cuando Diego ya miró la
+                # ficha; si el profesional lo autorizó, su historia sale ahora.
+                _avisar_historia(request, Provider.objects.get(pk=provider.pk))
         return redirect('accounts:comprobaciones')
 
     publicos = Provider.objects.publicos().select_related('commune').order_by('-created_at')
@@ -340,11 +350,32 @@ def comprobaciones(request):
         'recientes': publicos.filter(
             Q(whatsapp_confirmado_en__isnull=False) | Q(registro_salud_comprobado_en__isnull=False)
             | Q(licencia_sec_comprobada_en__isnull=False) | Q(is_verified=True)).order_by('-updated_at')[:30],
+        'ig_conectado': instagram.configurado(),
+        'historias_pendientes': (publicos.filter(historia_ig_autorizada=True, whatsapp_confirmado_en__isnull=False)
+                                 .exclude(historia_ig__media_id__gt='').select_related('historia_ig')),
+        'historias_publicadas': (HistoriaInstagram.objects.exclude(media_id='').select_related('provider')
+                                 .order_by('-publicada_en')[:10]),
         'url_rnpi': 'https://rnpi.superdesalud.gob.cl/',
         'url_sec': 'https://www.chileatiende.gob.cl/fichas/67276-buscador-de-instaladores-electricos-y-de-gas-autorizados-por-la-sec',
         'page_title': 'Comprobaciones | ServiPlace',
         'robots': 'noindex',
     })
+
+
+def _avisar_historia(request, provider, forzar=False):
+    """Publica la historia de Instagram si corresponde y dice en pantalla cómo salió."""
+    historia, ahora = instagram.publicar_historia(provider, forzar=forzar)
+    if historia is None:
+        if forzar:
+            messages.error(request, f'{provider.business_name}: {instagram.motivo_para_no_publicar(provider)}.')
+        return
+    if ahora:
+        mencion = f'con @{historia.con_mencion}' if historia.con_mencion else 'sin mención'
+        messages.success(request, f'Historia publicada en Instagram, {mencion}: {provider.business_name}.')
+        if historia.error:
+            messages.warning(request, historia.error)
+    elif not historia.publicada:
+        messages.error(request, f'No se pudo publicar la historia de {provider.business_name}: {historia.error}')
 
 
 def _wa_digitos(numero):
