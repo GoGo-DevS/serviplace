@@ -363,7 +363,20 @@ def comprobaciones(request):
 
 
 def _avisar_historia(request, provider, forzar=False):
-    """Publica la historia de Instagram si corresponde y dice en pantalla cómo salió."""
+    """Publica la historia de Instagram si corresponde y dice en pantalla cómo salió.
+    En producción va en segundo plano (el video tarda más que una petición): el
+    aviso dice que partió y el resultado aparece en esta misma página."""
+    if settings.IG_PUBLICAR_EN_HILO:
+        motivo = instagram.motivo_para_no_publicar(provider)
+        if motivo:
+            if forzar:
+                messages.error(request, f'{provider.business_name}: {motivo}.')
+            return
+        instagram.publicar_en_segundo_plano(provider.pk, forzar=forzar)
+        messages.info(request, f'Publicando la historia de {provider.business_name} en Instagram. '
+                               'En uno o dos minutos recarga esta página: queda en "Últimas publicadas" '
+                               'o, si falla, con el error en su fila.')
+        return
     historia, ahora = instagram.publicar_historia(provider, forzar=forzar)
     if historia is None:
         if forzar:

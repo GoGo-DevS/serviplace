@@ -42,6 +42,10 @@ TARJETA_X, TARJETA_Y, TARJETA_ANCHO, TARJETA_ALTO = 58, 368, 964, 1140
 BANDA = 300
 RELLENO = 48
 RADIO = 36
+# Línea base del texto del pie ("@usuario · ficha completa en"); la etiqueta de
+# Instagram se pone a esta altura (instagram.MENCION_Y = LINEA_PIE / ALTO aprox.).
+LINEA_PIE = 1578
+_USUARIO_IG = re.compile(r'[A-Za-z0-9._]{1,30}')
 
 # Fuera del alfabeto latino (emojis, símbolos) las fuentes no tienen el
 # dibujo y saldría un cuadrado vacío: se quita.
@@ -414,7 +418,7 @@ def _tarjeta(img, datos):
                fill='white', anchor='mm')
 
 
-def _fondo(img):
+def _fondo(img, mencion=''):
     lapiz = ImageDraw.Draw(img)
     for x in range(118, ANCHO, 128):
         lapiz.rectangle((x, 0, x + 9, ALTO), fill=CUADRICULA)
@@ -429,20 +433,36 @@ def _fondo(img):
     img.paste(logo, (int(x), 262), logo)
     lapiz.text((x + 72, 291), 'serviplace', font=fuente, fill='white', anchor='lm')
 
-    # Abajo, donde va el sticker de enlace.
-    lapiz.text((ANCHO / 2, 1548), 'Ficha completa y contacto en', font=_fuente(TEXTO, 32), fill='#cbd5e1', anchor='mt')
+    # Abajo, donde va el sticker de enlace. La historia que sube la API no lleva
+    # sticker (Meta no lo permite): ahí va el @ del profesional, a la vista, y
+    # encima queda la etiqueta de Instagram (instagram.MENCION_X/Y).
+    gris = _fuente(TEXTO, 32)
+    if mencion:
+        negrita = _fuente(NEGRITA, 36)
+        arroba, resto = f'@{mencion}', ' · ficha completa en'
+        if negrita.getlength(arroba) + gris.getlength(resto) > ANCHO - 80:
+            resto = ''
+        x = (ANCHO - negrita.getlength(arroba) - gris.getlength(resto)) / 2
+        lapiz.text((x, LINEA_PIE), arroba, font=negrita, fill='white', anchor='ls')
+        lapiz.text((x + negrita.getlength(arroba), LINEA_PIE), resto, font=gris, fill='#cbd5e1', anchor='ls')
+    else:
+        lapiz.text((ANCHO / 2, 1548), 'Ficha completa y contacto en', font=gris, fill='#cbd5e1', anchor='mt')
     fuente = _fuente(TITULO, 56)
     ancho_pildora = fuente.getlength('serviplace.cl') + 80
     _forma(img, (ANCHO - ancho_pildora) / 2, 1598, ancho_pildora, 92, MARCA, radio=22)
     lapiz.text((ANCHO / 2, 1644), 'serviplace.cl', font=fuente, fill='#0b1216', anchor='mm')
 
 
-def dibujar(provider):
+def dibujar(provider, mencion=''):
     """JPEG de 1080x1920 con la ficha. Conviene pasar el perfil con categoría,
-    comuna, otros rubros e imágenes ya cargados (select/prefetch_related)."""
+    comuna, otros rubros e imágenes ya cargados (select/prefetch_related).
+    `mencion`: usuario de Instagram que se escribe abajo (solo la versión que
+    publica la API, que no puede llevar sticker de enlace)."""
     datos = _datos(provider)
+    if not _USUARIO_IG.fullmatch(mencion or ''):
+        mencion = ''
     img = Image.new('RGB', (ANCHO, ALTO), FONDO)
-    _fondo(img)
+    _fondo(img, mencion)
     _forma(img, TARJETA_X, TARJETA_Y, TARJETA_ANCHO, TARJETA_ALTO, 'white', radio=RADIO)
     _tarjeta(img, datos)
 

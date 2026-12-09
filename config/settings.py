@@ -296,6 +296,10 @@ CLARITY_ID = os.environ.get('CLARITY_ID', '').strip()
 IG_USER_ID = os.environ.get('IG_USER_ID', '').strip()
 IG_ACCESS_TOKEN = os.environ.get('IG_ACCESS_TOKEN', '').strip()
 IG_GRAPH_VERSION = os.environ.get('IG_GRAPH_VERSION', 'v23.0').strip()
+# Video de 12 s con música CC0 (directory/historia_video.py). "0" = solo imagen.
+IG_HISTORIA_VIDEO = os.environ.get('IG_HISTORIA_VIDEO', '1').strip() != '0'
+# Publicar en un hilo aparte (el video tarda más que el límite de una petición).
+IG_PUBLICAR_EN_HILO = os.environ.get('IG_PUBLICAR_EN_HILO', '1').strip() != '0'
 GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
 GOOGLE_MAPS_REGION = 'CL'
 

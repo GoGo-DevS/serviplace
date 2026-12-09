@@ -26,32 +26,46 @@ con IG) va contra graph.instagram.com y dura 60 días, por eso se renueva.
 """
 import hashlib
 import json
+import logging
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
-from django.db import transaction
+from django.db import close_old_connections, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import CredencialInstagram, HistoriaInstagram
+from . import historia_video
+from .historia import dibujar
+from .models import CredencialInstagram, HistoriaInstagram, Provider
+
+logger = logging.getLogger(__name__)
 
 API_INSTAGRAM = 'https://graph.instagram.com'
 API_FACEBOOK = 'https://graph.facebook.com'
 # El token largo dura 60 días: se renueva cuando tiene más de 20, con margen
 # para que una racha sin publicar no lo deje vencer.
 RENOVAR_CADA = timezone.timedelta(days=20)
-# Segundos entre consultas del estado del contenedor (una imagen suele quedar
-# lista al tiro; en total se espera 10 s como mucho, dentro de la petición).
+# Segundos entre consultas del estado del contenedor. Una imagen suele quedar
+# lista al tiro (10 s como mucho); un video tarda más (hasta ~90 s), por eso en
+# producción se publica en segundo plano (publicar_en_segundo_plano).
 ESPERAS = (0, 2, 3, 5)
-# Dónde queda la mención sobre la imagen (0 a 1): sobre la tarjeta con el nombre.
-MENCION_X, MENCION_Y = 0.5, 0.45
+ESPERAS_VIDEO = (5, 5, 5, 10, 10, 10, 15, 15, 15)
+# Dónde queda la etiqueta (0 a 1): sobre el "@usuario" escrito al pie de la
+# historia (historia.LINEA_PIE), así tocarlo abre su perfil.
+MENCION_X, MENCION_Y = 0.5, 0.81
 
 
 class ErrorInstagram(Exception):
     pass
+
+
+class ErrorContenedor(ErrorInstagram):
+    """Falló antes de publicar (al crear el contenedor o al procesarlo): todavía
+    no hay nada publicado, así que se puede probar con la imagen."""
 
 
 def configurado():
@@ -144,8 +158,8 @@ def renovar_token_si_toca():
     return nuevo
 
 
-def _esperar_listo(contenedor, token):
-    for espera in ESPERAS:
+def _esperar_listo(contenedor, token, esperas=ESPERAS):
+    for espera in esperas:
         if espera:
             time.sleep(espera)
         estado = _llamar('GET', contenedor, {'fields': 'status_code', 'access_token': token}).get('status_code')
@@ -163,6 +177,46 @@ def _crear_contenedor(datos):
     return contenedor
 
 
+def _publicar_contenedor(datos, token, esperas, estado):
+    """Crea el contenedor (con la mención si Instagram la acepta), espera a que
+    quede listo y lo publica. Devuelve el media_id. `estado` lleva el usuario a
+    mencionar y las notas; si la mención se rechaza, queda vacío para el resto."""
+    try:
+        if estado['usuario']:
+            try:
+                contenedor = _crear_contenedor({**datos, 'user_tags': json.dumps(
+                    [{'username': estado['usuario'], 'x': MENCION_X, 'y': MENCION_Y}])})
+            except ErrorInstagram as e:
+                # Cuenta privada o usuario mal escrito: se publica igual, sin mención.
+                # Si sin mención también falla, el problema no era la mención (era el
+                # video, por ejemplo): la mención se conserva para el siguiente intento.
+                contenedor = _crear_contenedor(datos)
+                estado['notas'].append(f'Salió sin mención a @{estado["usuario"]}: {e}')
+                estado['usuario'] = ''
+        else:
+            contenedor = _crear_contenedor(datos)
+        _esperar_listo(contenedor, token, esperas)
+    except ErrorInstagram as e:
+        raise ErrorContenedor(str(e)) from None
+    media_id = _llamar('POST', f'{settings.IG_USER_ID}/media_publish',
+                       {'creation_id': contenedor, 'access_token': token}).get('id')
+    if not media_id:
+        raise ErrorInstagram('Instagram no devolvió el id de la historia publicada')
+    return str(media_id)
+
+
+def _video(provider, usuario, notas):
+    """URL del MP4 con música, o '' si no se puede (entonces sale la imagen)."""
+    if not historia_video.disponible():
+        return ''
+    try:
+        return historia_video.subir(provider, dibujar(provider, mencion=usuario))
+    except Exception as e:  # ffmpeg, R2 o el dibujo: nada de eso impide publicar la imagen
+        logger.warning('Historia de %s sin video: %s', provider.pk, e)
+        notas.append(f'Salió en imagen, sin música: {e}')
+        return ''
+
+
 def publicar_historia(provider, forzar=False):
     """Publica la historia de la ficha si corresponde.
 
@@ -170,6 +224,8 @@ def publicar_historia(provider, forzar=False):
     `forzar` es el botón de comprobaciones: reintenta aunque ya se hayan gastado
     los intentos automáticos. Nunca publica dos veces la misma ficha: la fila
     queda bloqueada mientras se publica, así dos clics seguidos no suben dos.
+    Primero intenta el video con música; si el video no se puede armar o
+    Instagram lo rechaza antes de publicarlo, sale la imagen.
     """
     if motivo_para_no_publicar(provider):
         return None, False
@@ -179,35 +235,47 @@ def publicar_historia(provider, forzar=False):
             return historia, False
         historia.intentos += 1
         token = renovar_token_si_toca()
+        estado = {'usuario': provider.usuario_instagram, 'notas': []}
         imagen = (f'{settings.SITE_URL}{reverse("directory:historia", args=[provider.slug])}'
-                  f'?v={provider.version_historia}')
-        datos = {'image_url': imagen, 'media_type': 'STORIES', 'access_token': token}
-        usuario = (provider.instagram or '').strip().lstrip('@')
-        nota = ''
+                  f'?v={provider.version_historia}' + ('&mencion=1' if estado['usuario'] else ''))
         try:
-            if usuario:
+            media_id = ''
+            video = _video(provider, estado['usuario'], estado['notas'])
+            if video:
                 try:
-                    contenedor = _crear_contenedor({**datos, 'user_tags': json.dumps(
-                        [{'username': usuario, 'x': MENCION_X, 'y': MENCION_Y}])})
-                except ErrorInstagram as e:
-                    # Cuenta privada o usuario mal escrito: se publica igual, sin mención.
-                    nota = f'Salió sin mención a @{usuario}: {e}'
-                    usuario = ''
-                    contenedor = _crear_contenedor(datos)
-            else:
-                contenedor = _crear_contenedor(datos)
-            _esperar_listo(contenedor, token)
-            media_id = _llamar('POST', f'{settings.IG_USER_ID}/media_publish',
-                               {'creation_id': contenedor, 'access_token': token}).get('id')
+                    media_id = _publicar_contenedor(
+                        {'video_url': video, 'media_type': 'STORIES', 'access_token': token},
+                        token, ESPERAS_VIDEO, estado)
+                except ErrorContenedor as e:
+                    estado['notas'].append(f'Instagram no aceptó el video ({e}); salió la imagen, sin música')
             if not media_id:
-                raise ErrorInstagram('Instagram no devolvió el id de la historia publicada')
+                media_id = _publicar_contenedor(
+                    {'image_url': imagen, 'media_type': 'STORIES', 'access_token': token},
+                    token, ESPERAS, estado)
         except ErrorInstagram as e:
-            historia.error = str(e)[:1000]
+            historia.error = ' · '.join([*estado['notas'], str(e)])[:1000]
             historia.save(update_fields=['intentos', 'error'])
             return historia, False
-        historia.media_id = str(media_id)
-        historia.con_mencion = usuario
-        historia.error = nota
+        historia.media_id = media_id
+        historia.con_mencion = estado['usuario']
+        historia.error = ' · '.join(estado['notas'])[:1000]
         historia.publicada_en = timezone.now()
         historia.save(update_fields=['intentos', 'media_id', 'con_mencion', 'error', 'publicada_en'])
         return historia, True
+
+
+def publicar_en_segundo_plano(provider_id, forzar=False):
+    """Publica en un hilo aparte: con video, Instagram tarda más que los 30 s que
+    gunicorn le da a una petición. El resultado queda en HistoriaInstagram y se
+    ve en comprobaciones (publicada, o el error)."""
+    def tarea():
+        close_old_connections()
+        try:
+            publicar_historia(Provider.objects.get(pk=provider_id), forzar=forzar)
+        except Exception:
+            logger.exception('Falló la historia de Instagram de la ficha %s', provider_id)
+        finally:
+            close_old_connections()
+    hilo = threading.Thread(target=tarea, name=f'historia-ig-{provider_id}', daemon=True)
+    hilo.start()
+    return hilo

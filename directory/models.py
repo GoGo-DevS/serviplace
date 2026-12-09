@@ -1,4 +1,5 @@
 import hashlib
+import re
 import secrets
 from urllib.parse import quote, urlencode
 
@@ -416,6 +417,13 @@ class Provider(models.Model):
     @property
     def instagram_url(self):
         return f'https://www.instagram.com/{self.instagram}/' if self.instagram else ''
+
+    @property
+    def usuario_instagram(self):
+        """El usuario de Instagram sin @, o '' si lo guardado no es un usuario válido
+        (el admin no pasa por clean_instagram). Lo usan las historias automáticas."""
+        valor = (self.instagram or '').strip().lstrip('@').strip('/')
+        return valor if re.fullmatch(r'[A-Za-z0-9._]{1,30}', valor) else ''
 
     @property
     def website_corto(self):

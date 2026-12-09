@@ -404,10 +404,13 @@ def historia(request, slug):
         slug=slug,
     )
     version = provider.version_historia
-    clave = f'historia:{provider.pk}:{version}'
+    # ?mencion=1: la versión que publica la API, con el @ del profesional escrito
+    # abajo. Nunca se dibuja un texto que venga en la URL: solo el de la ficha.
+    mencion = provider.usuario_instagram if request.GET.get('mencion') == '1' else ''
+    clave = f'historia:{provider.pk}:{version}:{mencion}'
     imagen = cache.get(clave)
     if imagen is None:
-        imagen = dibujar_historia(provider)
+        imagen = dibujar_historia(provider, mencion=mencion)
         cache.set(clave, imagen, 60 * 60 * 24)
     respuesta = HttpResponse(imagen, content_type='image/jpeg')
     # Con la ?v= de la versión actual la imagen no cambia: el navegador la guarda un día.

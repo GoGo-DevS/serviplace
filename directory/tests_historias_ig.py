@@ -9,9 +9,15 @@ anota cada llamada y responde como la API. Lo que se comprueba:
 - confirmar el WhatsApp en comprobaciones la publica; sin la casilla, no llama a Instagram;
 - el token renovado se usa, y se descarta si Diego pega uno nuevo en la variable;
 - un token de Facebook (EAA…) va a graph.facebook.com y no se renueva; uno de
-  Instagram (IGAA…) va a graph.instagram.com.
+  Instagram (IGAA…) va a graph.instagram.com;
+- con video: sale el MP4 con música; si no se arma o Instagram lo rechaza antes
+  de publicarlo, sale la imagen; si falla AL publicar, no se prueba otra vez;
+- la versión de la API lleva el @ escrito, y nunca un texto que venga en la URL;
+- en producción se publica en un hilo aparte y comprobaciones lo avisa.
 """
 import json
+import shutil
+import tempfile
 import time
 from io import StringIO
 from unittest import mock
@@ -24,11 +30,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.antispam import HONEYPOT_FIELD, TIMESTAMP_FIELD
-from directory import instagram
+from directory import historia_video, instagram
 from directory.models import Category, Commune, CredencialInstagram, HistoriaInstagram, Provider, Region
 
 User = get_user_model()
-CONECTADO = {'IG_USER_ID': '1784', 'IG_ACCESS_TOKEN': 'IGAA-token-de-la-variable', 'SITE_URL': 'https://serviplace.cl'}
+CONECTADO = {'IG_USER_ID': '1784', 'IG_ACCESS_TOKEN': 'IGAA-token-de-la-variable', 'SITE_URL': 'https://serviplace.cl',
+             'IG_HISTORIA_VIDEO': False, 'IG_PUBLICAR_EN_HILO': False}
 
 
 class RespuestaFalsa:
@@ -71,11 +78,12 @@ class UrlopenFalso:
 class InstagramFalso:
     """Responde como la API de Instagram y anota (método, ruta, datos)."""
 
-    def __init__(self, falla_mencion=False, falla_publicar=False, publica_sin_id=False):
+    def __init__(self, falla_mencion=False, falla_publicar=False, publica_sin_id=False, rechaza_video=False):
         self.llamadas = []
         self.falla_mencion = falla_mencion
         self.falla_publicar = falla_publicar
         self.publica_sin_id = publica_sin_id
+        self.rechaza_video = rechaza_video
 
     def __call__(self, metodo, ruta, datos, versionada=True):
         self.llamadas.append((metodo, ruta, dict(datos)))
@@ -84,6 +92,8 @@ class InstagramFalso:
         if ruta.endswith('/media'):
             if self.falla_mencion and 'user_tags' in datos:
                 raise instagram.ErrorInstagram('HTTP 400: The user cannot be tagged')
+            if self.rechaza_video and 'video_url' in datos:
+                raise instagram.ErrorInstagram('HTTP 400: The video format is not supported')
             return {'id': 'contenedor-1'}
         if ruta.endswith('/media_publish'):
             if self.falla_publicar:
@@ -98,6 +108,9 @@ class InstagramFalso:
 
     def contenedores(self):
         return [d for _, r, d in self.llamadas if r.endswith('/media')]
+
+    def publicaciones(self):
+        return [d for _, r, d in self.llamadas if r.endswith('/media_publish')]
 
 
 @override_settings(**CONECTADO)
@@ -298,3 +311,134 @@ class HistoriasInstagram(TestCase):
         }
         self.client.post(reverse('accounts:provider_create'), datos)
         self.assertTrue(Provider.objects.get(business_name='Pedro Soto Soporte').historia_ig_autorizada)
+
+    # --- Video con música ----------------------------------------------------------
+
+    def _con_video(self):
+        carpeta = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, carpeta, True)
+        return override_settings(IG_HISTORIA_VIDEO=True, MEDIA_ROOT=carpeta, MEDIA_URL='/media/')
+
+    def test_con_video_publica_el_mp4_con_musica_y_la_mencion_escrita(self):
+        armados = []
+
+        def armar(jpeg, pista):
+            armados.append((jpeg, pista))
+            return b'mp4-de-prueba'
+        with self._con_video(), mock.patch.object(historia_video, 'ffmpeg', return_value='ffmpeg'), \
+                mock.patch.object(historia_video, 'armar_mp4', armar):
+            (historia, ahora), falso = self._publicar()
+        self.assertTrue(ahora)
+        datos = falso.contenedores()[0]
+        self.assertNotIn('image_url', datos)
+        self.assertEqual(datos['media_type'], 'STORIES')
+        self.assertTrue(datos['video_url'].startswith(f'https://serviplace.cl/media/historias-video/{self.provider.slug}-'))
+        self.assertTrue(datos['video_url'].endswith('.mp4'))
+        self.assertEqual(json.loads(datos['user_tags'])[0]['username'], 'chf.servicioti')
+        jpeg, pista = armados[0]
+        self.assertTrue(jpeg.startswith(b'\xff\xd8'))           # le pasó la imagen de la ficha
+        self.assertTrue(pista.exists() and pista.suffix == '.m4a')
+        self.assertIn(pista.stem, datos['video_url'])
+        self.assertEqual(historia.error, '')
+
+    def test_si_el_video_no_se_arma_sale_la_imagen(self):
+        with self._con_video(), mock.patch.object(historia_video, 'ffmpeg', return_value='ffmpeg'), \
+                mock.patch.object(historia_video, 'armar_mp4', side_effect=historia_video.ErrorVideo('ffmpeg falló')):
+            (historia, ahora), falso = self._publicar()
+        self.assertTrue(ahora)
+        self.assertEqual(len(falso.contenedores()), 1)
+        self.assertIn('image_url', falso.contenedores()[0])
+        self.assertIn('Salió en imagen, sin música', historia.error)
+
+    def test_si_instagram_rechaza_el_video_sale_la_imagen(self):
+        with self._con_video(), mock.patch.object(historia_video, 'ffmpeg', return_value='ffmpeg'), \
+                mock.patch.object(historia_video, 'armar_mp4', return_value=b'mp4'):
+            (historia, ahora), falso = self._publicar(InstagramFalso(rechaza_video=True))
+        self.assertTrue(ahora)
+        tipos = ['video_url' in d for d in falso.contenedores()]
+        self.assertEqual(tipos, [True, True, False])             # video con y sin mención, después la imagen
+        self.assertEqual(len(falso.publicaciones()), 1)
+        self.assertIn('no aceptó el video', historia.error)
+        # Lo rechazado era el video, no la mención: la imagen sale con el @.
+        self.assertIn('user_tags', falso.contenedores()[-1])
+        self.assertEqual(historia.con_mencion, 'chf.servicioti')
+        self.assertNotIn('sin mención', historia.error)
+
+    def test_si_falla_al_publicar_el_video_no_prueba_con_la_imagen(self):
+        # Pudo haber quedado publicado: probar con la imagen arriesgaría subir dos historias.
+        with self._con_video(), mock.patch.object(historia_video, 'ffmpeg', return_value='ffmpeg'), \
+                mock.patch.object(historia_video, 'armar_mp4', return_value=b'mp4'):
+            (historia, ahora), falso = self._publicar(InstagramFalso(falla_publicar=True))
+        self.assertFalse(ahora)
+        self.assertEqual(len(falso.contenedores()), 1)
+        self.assertEqual(len(falso.publicaciones()), 1)
+        self.assertIn('HTTP 500', historia.error)
+
+    def test_el_video_ya_armado_se_reutiliza(self):
+        with self._con_video(), mock.patch.object(historia_video, 'armar_mp4', return_value=b'mp4') as armar:
+            primera = historia_video.subir(self.provider, b'jpeg')
+            segunda = historia_video.subir(self.provider, b'jpeg')
+        self.assertEqual(primera, segunda)
+        self.assertEqual(armar.call_count, 1)
+
+    def test_sin_ffmpeg_no_intenta_el_video(self):
+        with self._con_video(), mock.patch.object(historia_video, 'ffmpeg', return_value=None), \
+                mock.patch.object(historia_video, 'armar_mp4') as armar:
+            (historia, ahora), falso = self._publicar()
+        self.assertTrue(ahora)
+        armar.assert_not_called()
+        self.assertIn('image_url', falso.contenedores()[0])
+        self.assertEqual(historia.error, '')
+
+    # --- Mención escrita en la imagen ----------------------------------------------
+
+    def _imagen(self, consulta=''):
+        r = self.client.get(reverse('directory:historia', args=[self.provider.slug]) + consulta)
+        self.assertEqual(r.status_code, 200)
+        return r.content
+
+    def test_la_version_de_la_api_lleva_el_arroba_escrito(self):
+        self.assertNotEqual(self._imagen('?mencion=1'), self._imagen())
+        (historia, ahora), falso = self._publicar()
+        self.assertIn('&mencion=1', falso.contenedores()[0]['image_url'])
+
+    def test_la_url_no_puede_escribir_otro_texto(self):
+        normal = self._imagen()
+        self.assertEqual(self._imagen('?mencion=hackeado'), normal)
+        Provider.objects.filter(pk=self.provider.pk).update(instagram='no valido!')
+        self.assertEqual(Provider.objects.get(pk=self.provider.pk).usuario_instagram, '')
+        self.assertEqual(self._imagen('?mencion=1'), self._imagen())
+
+    # --- En segundo plano ----------------------------------------------------------
+
+    @override_settings(IG_PUBLICAR_EN_HILO=True)
+    def test_en_produccion_confirmar_whatsapp_publica_en_segundo_plano(self):
+        Provider.objects.filter(pk=self.provider.pk).update(whatsapp_confirmado_en=None)
+        self._staff()
+        with mock.patch.object(instagram, 'publicar_en_segundo_plano') as lanzar:
+            r = self.client.post(reverse('accounts:comprobaciones'),
+                                 {'perfil': self.provider.pk, 'sello': 'whatsapp'}, follow=True)
+        lanzar.assert_called_once_with(self.provider.pk, forzar=False)
+        self.assertContains(r, 'Publicando la historia de CHF Servicio Técnico')
+
+    @override_settings(IG_PUBLICAR_EN_HILO=True)
+    def test_en_segundo_plano_sin_casilla_no_lanza_nada(self):
+        Provider.objects.filter(pk=self.provider.pk).update(whatsapp_confirmado_en=None, historia_ig_autorizada=False)
+        self._staff()
+        with mock.patch.object(instagram, 'publicar_en_segundo_plano') as lanzar:
+            self.client.post(reverse('accounts:comprobaciones'), {'perfil': self.provider.pk, 'sello': 'whatsapp'})
+        lanzar.assert_not_called()
+
+    def test_el_hilo_publica_la_historia_de_esa_ficha(self):
+        class HiloInmediato:
+            def __init__(self, target, **kw):
+                self.target = target
+
+            def start(self):
+                self.target()
+        falso = InstagramFalso()
+        with mock.patch.object(instagram.threading, 'Thread', HiloInmediato), \
+                mock.patch.object(instagram, 'close_old_connections'), \
+                mock.patch.object(instagram, '_llamar', falso), mock.patch.object(time, 'sleep'):
+            instagram.publicar_en_segundo_plano(self.provider.pk, forzar=True)
+        self.assertTrue(HistoriaInstagram.objects.get(provider=self.provider).publicada)
