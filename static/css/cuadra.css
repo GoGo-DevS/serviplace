@@ -707,6 +707,9 @@ body:has(.galeria-visor[open]) { overflow: hidden; }
 .sellos-lista { margin: 0 0 .8rem; padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .93rem; }
 .confirmar-wa { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; margin-bottom: 1rem; border-radius: 14px; background: var(--sp-green-light); color: var(--sp-ink); font-size: .9rem; }
 .confirmar-wa > div { flex: 1 1 280px; }
+/* 09-12-2026: lo ve solo el dueño en su ficha; abre el cuadro de la historia. */
+.compartir-duenio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .85rem 1rem; margin-bottom: 1rem; border: 2px dashed var(--sp-accent-deco); border-radius: 14px; background: #fff; color: var(--sp-ink); font-size: .9rem; }
+.compartir-duenio > div { flex: 1 1 280px; }
 .comprobaciones .detail-block { margin-bottom: 1rem; }
 .comprobacion-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem 0; border-top: 1px solid var(--sp-line); }
 .comprobacion-dato { font-family: var(--font-mono); font-weight: 600; }

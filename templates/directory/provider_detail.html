@@ -69,6 +69,19 @@
       </div>
       {% endif %}
 
+      {% comment %}
+      09-12-2026 (Diego): guiar a quien se inscribe a compartir su ficha en
+      Instagram. El botón de arriba lo ve cualquiera y dice poco; este lo ve
+      solo el dueño y le dice para qué sirve. Abre el mismo cuadro.
+      {% endcomment %}
+      {% if es_duenio %}
+      <div class="compartir-duenio" data-compartir-duenio>
+        <div><b>Comparte tu ficha en tu historia de Instagram.</b> Te dejamos la imagen lista.
+          Quien toque el enlace llega a tu ficha y te escribe directo a tu WhatsApp.</div>
+        {% include "directory/_historia.html" with provider=provider origen="duenio" solo_boton=True clase="btn btn-primary d-inline-flex align-items-center gap-2" texto="Compartir en mi historia" %}
+      </div>
+      {% endif %}
+
       <!-- Fotos -->
       {% with fotos=provider.images.all %}
       {% if fotos %}
@@ -185,7 +198,7 @@
           Enviar a alguien
         </a>
         <button class="share-btn" type="button" data-copiar="">Copiar enlace</button>
-        {% include "directory/_historia.html" with provider=provider origen="ficha" %}
+        {% include "directory/_historia.html" with provider=provider origen=recien_publicada|yesno:"publicado,ficha" %}
       </div>
 
     </div>
@@ -290,6 +303,18 @@
     });
   })();
 </script>
+{% if recien_publicada %}
+<script>
+  // Recién publicada (09-12-2026): se abre solo el cuadro de la historia de
+  // Instagram, una vez. Sin <dialog> en el navegador no se abre nada: el botón
+  // abriría la imagen en otra pestaña, y eso sin tocarlo es una ventana emergente.
+  (function () {
+    var cuadro = document.getElementById('historia-{{ provider.slug|escapejs }}');
+    var boton = document.querySelector('[data-compartir-duenio] [data-historia-abrir]');
+    if (cuadro && boton && typeof cuadro.showModal === 'function') boton.click();
+  })();
+</script>
+{% endif %}
 {% endblock %}
 
 {% block flotante %}

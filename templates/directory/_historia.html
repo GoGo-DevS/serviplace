@@ -1,6 +1,6 @@
 {% comment %}
 Historia de Instagram con la ficha (02-11-2026; la imagen la dibuja
-directory/historia.py). Recibe `provider`, `origen` (ficha o panel) y,
+directory/historia.py). Recibe `provider`, `origen` (ficha, panel, duenio o publicado: recién publicada, cambia el título) y,
 opcional, `clase` y `texto` del botón que abre el cuadro. Con `solo_boton`
 pone otro botón para un cuadro que ya está en la página (la ficha tiene uno
 arriba y otro en "Compartir este perfil"). Sin <dialog> en el navegador, el
@@ -16,7 +16,7 @@ botón abre la imagen sola. El comportamiento está en base.html.
     <button class="historia-cerrar" type="button" data-historia-cerrar aria-label="Cerrar">&times;</button>
     <img class="historia-vista" alt="Historia de Instagram con la ficha de {{ provider.business_name }}" width="1080" height="1920">
     <div class="historia-pasos">
-      <h2 class="h5 mb-1" id="historia-{{ provider.slug }}-titulo">{% if origen == 'panel' %}Comparte tu ficha en tus historias{% else %}Compártela en tus historias{% endif %}</h2>
+      <h2 class="h5 mb-1" id="historia-{{ provider.slug }}-titulo">{% if origen == 'publicado' %}Tu ficha ya está publicada. Ahora compártela en tu historia{% elif origen == 'panel' %}Comparte tu ficha en tus historias{% else %}Compártela en tus historias{% endif %}</h2>
       <ol>
         <li>
           <b>Sube la imagen</b> a tu historia de Instagram.

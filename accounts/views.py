@@ -219,7 +219,12 @@ def provider_create(request):
                 messages.info(request, 'Recibimos tu perfil. Quedó en revisión y lo publicaremos apenas lo mire una persona.')
             else:
                 messages.success(request, f'Listo: "{provider.business_name}" ya está publicado. '
-                                          'Último paso: confirma tu WhatsApp con el botón de tu perfil.')
+                                          'Compártelo en tu historia de Instagram y confirma tu WhatsApp con el botón de tu perfil.')
+                if provider.is_active:
+                    # 09-12-2026 (Diego): "hay que guiar al usuario que cuando se
+                    # inscriba comparta la tarjeta en IG". La ficha le abre una
+                    # sola vez el cuadro de la historia, al llegar recién publicada.
+                    request.session['recien_publicada'] = provider.slug
             return redirect(provider.get_absolute_url() if provider.is_active else 'accounts:dashboard')
     else:
         inicial = dict(borrador)

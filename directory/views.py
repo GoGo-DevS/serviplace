@@ -384,6 +384,13 @@ def provider_detail(request, slug):
         # a ellos se les invita a publicar. Así la historia trae oferta, no solo visitas.
         'desde_historia': request.GET.get('utm_medium') == 'historia',
     }
+    # 09-12-2026: recién publicada, la ficha le abre al dueño el cuadro de la
+    # historia de Instagram. Una sola vez: si vuelve, ve el botón y nada más.
+    es_duenio = request.user.is_authenticated and provider.owner_id == request.user.id
+    context['es_duenio'] = es_duenio
+    context['recien_publicada'] = es_duenio and request.session.get('recien_publicada') == provider.slug
+    if context['recien_publicada']:
+        del request.session['recien_publicada']
     return render(request, 'directory/provider_detail.html', context)
 
 
