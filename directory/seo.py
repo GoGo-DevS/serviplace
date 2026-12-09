@@ -206,7 +206,6 @@ def perfil(provider, request):
         'name': provider.business_name,
         'url': _url(provider.get_absolute_url()),
         'description': provider.short_description,
-        'telephone': provider.phone,
         'address': {
             '@type': 'PostalAddress',
             'addressLocality': provider.commune.name,
@@ -218,6 +217,8 @@ def perfil(provider, request):
     }
     if provider.foto:
         url = provider.foto.url
+    if not provider.por_correo:  # con correo, el número no sale en ninguna parte pública
+        datos['telephone'] = provider.phone
         datos['image'] = request.build_absolute_uri(url) if url.startswith('/') else url
     if provider.profession_title:
         datos['knowsAbout'] = provider.profession_title

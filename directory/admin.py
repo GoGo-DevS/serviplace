@@ -52,7 +52,7 @@ class ProviderAdmin(admin.ModelAdmin):
     )
     list_editable = ('is_verified', 'is_featured', 'is_active')
     filter_horizontal = ('otras_categorias', 'comunas_atendidas')
-    list_filter = ('category__group', 'category', 'commune', 'data_status', 'is_verified', 'is_featured', 'is_active')
+    list_filter = ('category__group', 'category', 'commune', 'data_status', 'is_verified', 'is_featured', 'is_active', 'contacto_por')
     search_fields = (
         'business_name',
         'contact_name',
@@ -71,7 +71,7 @@ class ProviderAdmin(admin.ModelAdmin):
     fieldsets = (
         ('Información principal', {'fields': ('business_name', 'slug', 'contact_name', 'category', 'otras_categorias',
                                               'short_description', 'description')}),
-        ('Contacto', {'fields': ('phone', 'whatsapp_number', 'email')}),
+        ('Contacto', {'fields': ('contacto_por', 'phone', 'whatsapp_number', 'email')}),
         ('Ubicación y zona de atención', {'fields': ('commune', 'sector', 'address', 'service_area')}),
         ('Perfil profesional', {'fields': (
             'profession_title', 'institution', 'graduation_year', 'health_registry', 'licencia_sec',

@@ -158,6 +158,16 @@
           </div>
 
           <h3 class="form-section-title" id="contacto">Contacto y ubicación</h3>
+          {% with campo=form.contacto_por %}
+          <fieldset class="mb-3" aria-describedby="{{ campo.auto_id }}_helptext">
+            <legend class="form-label">{{ campo.label }}</legend>
+            <div class="modality-options">
+              {% for opcion in campo %}<label class="modality-option" for="{{ opcion.id_for_label }}">{{ opcion.tag }} <span>{{ opcion.choice_label }}</span></label>{% endfor %}
+            </div>
+            <div class="form-text" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</div>
+            {% if campo.errors %}<div class="campo-error" id="{{ campo.auto_id }}_error">{% for error in campo.errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+          </fieldset>
+          {% endwith %}
           <div class="row g-3 mb-4">
             <div class="col-md-6">{% include "accounts/_campo.html" with campo=form.phone %}</div>
             <div class="col-md-6">{% include "accounts/_campo.html" with campo=form.whatsapp_number %}</div>
@@ -206,7 +216,7 @@
           <div class="ficha-tags" data-previa-tags></div>
           <div class="ficha-acciones">
             <span class="ficha-ver" aria-disabled="true">Ver ficha →</span>
-            <span class="btn btn-success">WhatsApp</span>
+            <span class="btn btn-success" data-previa-contacto>WhatsApp</span>
           </div>
           <p class="ficha-estado{% if provider.verificado_publico %} is-ok{% endif %}">{% if provider.verificado_publico %}Verificado por ServiPlace{% else %}Publicado por su dueño{% endif %}</p>
         </article>
@@ -429,6 +439,12 @@
         }
       });
       tags.hidden = !tags.children.length;
+      var porCorreo = form.querySelector('input[name="contacto_por"][value="correo"]');
+      var botonContacto = tarjeta.querySelector('[data-previa-contacto]');
+      porCorreo = !!(porCorreo && porCorreo.checked);
+      botonContacto.textContent = porCorreo ? 'Correo' : 'WhatsApp';
+      botonContacto.classList.toggle('btn-success', !porCorreo);
+      botonContacto.classList.toggle('btn-primary', porCorreo);
       var nombresOtros = Array.prototype.slice.call(form.querySelectorAll('[data-otro-rubro]:checked'))
         .map(function (o) { return o.parentNode.textContent.trim(); });
       var previaOtros = tarjeta.querySelector('[data-previa-otros]');

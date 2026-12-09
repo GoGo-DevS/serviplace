@@ -419,6 +419,9 @@ def historia(request, slug):
 
 def whatsapp_redirect(request, slug):
     provider = get_object_or_404(Provider.objects.publicos().select_related('commune', 'category'), slug=slug)
+    if provider.por_correo:
+        # Eligió que le escriban por correo: su número no se entrega ni por esta ruta.
+        return redirect(provider.get_absolute_url())
     if not es_bot(request):
         Provider.objects.filter(pk=provider.pk).update(whatsapp_clicks_count=F('whatsapp_clicks_count') + 1)
         registrar(request, LeadEvent.WHATSAPP_CLICK, origen=request.GET.get('desde', 'provider_detail')[:40],

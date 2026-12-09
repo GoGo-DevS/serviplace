@@ -242,6 +242,7 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
             'foto',
             'short_description',
             'description',
+            'contacto_por',
             'phone',
             'whatsapp_number',
             'email',
@@ -268,6 +269,7 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
             'sector': 'Sector o barrio',
             'short_description': 'En una frase, qué haces',
             'description': 'Cuéntale al vecino qué haces y cómo trabajas',
+            'contacto_por': 'Cómo quieres que te contacten',
             'phone': 'Teléfono',
             'whatsapp_number': 'WhatsApp',
             'email': 'Correo (opcional)',
@@ -290,7 +292,11 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
         }
         help_texts = {
             'short_description': 'Máximo 220 caracteres. Es lo que se ve en la tarjeta.',
-            'whatsapp_number': 'Celular chileno. Es el botón principal de tu perfil.',
+            'contacto_por': 'Por WhatsApp te escriben directo y es lo que más usa la gente. '
+                            'Si eliges correo, tu teléfono y tu WhatsApp no aparecen en tu ficha: '
+                            'los pedimos igual para confirmar que eres tú.',
+            'whatsapp_number': 'Celular chileno. Es el botón principal de tu perfil, salvo que elijas que te escriban por correo.',
+            'email': 'Se muestra en tu ficha. Si eliges que te escriban por correo, es obligatorio.',
             'service_area': 'Ej: también hago envíos a todo Chile. Para aparecer en las búsquedas de otras comunas, márcalas arriba.',
             'otros_estudios': 'Uno por línea: título, institución y año. Ej: «Magíster en Educación, Universidad de Chile, 2023».',
             'instagram': 'Tu usuario, con o sin @. Sirve como portafolio.',
@@ -320,6 +326,7 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
             'website': forms.URLInput(attrs={'placeholder': 'https://tusitio.cl', 'inputmode': 'url'}),
             'instagram': forms.TextInput(attrs={'placeholder': 'tu.usuario', 'autocapitalize': 'none', 'spellcheck': 'false'}),
             'whatsapp_number': forms.TextInput(attrs={'placeholder': '+56 9 1234 5678', 'inputmode': 'tel'}),
+            'contacto_por': forms.RadioSelect(attrs={'class': 'form-check-input'}),
         }
 
     # 25-11-2026: se guarda en UserProfile.como_supo (es de la cuenta, no de la
@@ -339,6 +346,12 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
             del self.fields['como_supo']
         # Para borrar la foto anterior si la reemplaza o la quita.
         self._foto_anterior = self.instance.foto.name if self.instance.pk and self.instance.foto else ''
+        # 09-12-2026: WhatsApp o correo. No es obligatorio en el POST: un envío
+        # que no lo trae deja el valor que ya tenía la ficha (o WhatsApp si es nueva).
+        contacto = self.fields['contacto_por']
+        contacto.required = False
+        contacto.choices = [(Provider.CONTACTO_WHATSAPP, 'Por WhatsApp'),
+                            (Provider.CONTACTO_CORREO, 'Por correo, sin mostrar mi número')]
         self.fields['website'].assume_scheme = 'https'  # "tusitio.cl" -> https://, no http://
         # Se puede pegar el enlace completo de Instagram: el tope de 30 es del
         # usuario que se guarda (lo valida el modelo), no de lo que se escribe.
@@ -381,7 +394,7 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
         cobertura.widget = forms.CheckboxSelectMultiple()
         self.max_comunas = Provider.MAX_COMUNAS_ATENDIDAS
         for name, field in self.fields.items():
-            if name.startswith('sitio_web') or name.startswith('sello_'):
+            if name.startswith('sitio_web') or name.startswith('sello_') or name == 'contacto_por':
                 continue
             css = field.widget.attrs.get('class', '')
             if isinstance(field.widget, forms.CheckboxInput):
@@ -486,6 +499,9 @@ class ProviderForm(AntispamFormMixin, forms.ModelForm):
 
     def clean_service_area(self):
         return limpiar_texto(self.cleaned_data.get('service_area', ''))
+
+    def clean_contacto_por(self):
+        return self.cleaned_data.get('contacto_por') or self.instance.contacto_por or Provider.CONTACTO_WHATSAPP
 
     def clean_phone(self):
         valor = formatear_telefono(self.cleaned_data['phone'])

@@ -1,8 +1,9 @@
 import hashlib
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils.text import slugify
@@ -253,6 +254,16 @@ class Provider(models.Model):
     phone = models.CharField(max_length=30)
     whatsapp_number = models.CharField(max_length=30)
     email = models.EmailField(blank=True)
+    # 09-12-2026 — Antonio (grupo Networking TI Chile): "sería ideal tener el
+    # número de WhatsApp en privado, que el único contacto sea por correo".
+    # Diego: que cada uno elija. Con 'correo' el número no sale en ninguna
+    # parte pública (ficha, tarjeta, JSON-LD ni la ruta /whatsapp/). Se sigue
+    # pidiendo: con él se confirma que la ficha es de esa persona.
+    CONTACTO_WHATSAPP = 'whatsapp'
+    CONTACTO_CORREO = 'correo'
+    CONTACTO_CHOICES = [(CONTACTO_WHATSAPP, 'WhatsApp'), (CONTACTO_CORREO, 'Correo')]
+    contacto_por = models.CharField(
+        'cómo quiere que lo contacten', max_length=10, choices=CONTACTO_CHOICES, default=CONTACTO_WHATSAPP)
     address = models.CharField(max_length=180, blank=True)
     service_area = models.CharField(max_length=180, blank=True)
     # Perfil profesional (17-10-2026). Todo opcional: un gásfiter no tiene
@@ -363,6 +374,22 @@ class Provider(models.Model):
 
     def get_absolute_url(self):
         return reverse('directory:provider_detail', kwargs={'slug': self.slug})
+
+    def clean(self):
+        super().clean()
+        if self.contacto_por == self.CONTACTO_CORREO and not self.email:
+            raise ValidationError({'email': 'Para que te escriban por correo, escribe tu correo.'})
+
+    @property
+    def por_correo(self):
+        """Eligió que le escriban por correo: su número no se muestra."""
+        return self.contacto_por == self.CONTACTO_CORREO
+
+    @property
+    def mailto_url(self):
+        asunto = 'Consulta desde ServiPlace'
+        cuerpo = f'Hola, vi tu perfil "{self.business_name}" en ServiPlace y quiero hacerte una consulta.'
+        return f'mailto:{self.email}?subject={quote(asunto)}&body={quote(cuerpo)}'
 
     @property
     def clean_whatsapp_number(self):
