@@ -289,9 +289,10 @@ CLARITY_ID = os.environ.get('CLARITY_ID', '').strip()
 
 # Historias de Instagram automáticas (09-12-2026, directory/instagram.py).
 # Vacías = apagado: no se llama a Instagram. IG_USER_ID es el id de la cuenta
-# profesional de ServiPlace e IG_ACCESS_TOKEN el token largo de "Instagram API
-# with Instagram Login" (permiso instagram_business_content_publish). Se pegan
-# a mano en Render; nunca en el repo. El token renovado queda en la base.
+# profesional de ServiPlace e IG_ACCESS_TOKEN el token que da la app de Meta
+# "ServiPlace Historias": de usuario del sistema (EAA…, va a graph.facebook.com,
+# no vence) o de Instagram Login (IGAA…, va a graph.instagram.com y se renueva
+# solo; el renovado queda en la base). Se pegan a mano en Render; nunca en el repo.
 IG_USER_ID = os.environ.get('IG_USER_ID', '').strip()
 IG_ACCESS_TOKEN = os.environ.get('IG_ACCESS_TOKEN', '').strip()
 IG_GRAPH_VERSION = os.environ.get('IG_GRAPH_VERSION', 'v23.0').strip()

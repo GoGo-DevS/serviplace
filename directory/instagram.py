@@ -16,7 +16,13 @@ sola vez (HistoriaInstagram es OneToOne) y se da por publicada solo con el id
 que devuelve Instagram al publicar.
 
 Sin IG_USER_ID / IG_ACCESS_TOKEN no hace nada. Las pruebas nunca llaman a
-Instagram: reemplazan _llamar.
+Instagram: reemplazan _llamar (o urlopen, las que miran a qué dirección va).
+
+Dos clases de token (comprobado al conectar la cuenta el 09-12-2026): las apps
+nuevas de Meta ya no ofrecen "Instagram Login" sino el "inicio de sesión
+unificado", que entrega un token de usuario del sistema (empieza con EAA). Ese
+va contra graph.facebook.com y no vence. Un token de Instagram Login (empieza
+con IG) va contra graph.instagram.com y dura 60 días, por eso se renueva.
 """
 import hashlib
 import json
@@ -32,7 +38,8 @@ from django.utils import timezone
 
 from .models import CredencialInstagram, HistoriaInstagram
 
-API = 'https://graph.instagram.com'
+API_INSTAGRAM = 'https://graph.instagram.com'
+API_FACEBOOK = 'https://graph.facebook.com'
 # El token largo dura 60 días: se renueva cuando tiene más de 20, con margen
 # para que una racha sin publicar no lo deje vencer.
 RENOVAR_CADA = timezone.timedelta(days=20)
@@ -51,6 +58,15 @@ def configurado():
     return bool(settings.IG_USER_ID and settings.IG_ACCESS_TOKEN)
 
 
+def _token_de_instagram():
+    """True si el token de la variable es de Instagram Login (IGAA…); False si es de Facebook (EAA…)."""
+    return settings.IG_ACCESS_TOKEN.startswith('IG')
+
+
+def _api():
+    return API_INSTAGRAM if _token_de_instagram() else API_FACEBOOK
+
+
 def motivo_para_no_publicar(provider):
     """'' si corresponde publicar su historia; si no, el motivo (se muestra en comprobaciones)."""
     if not configurado():
@@ -66,7 +82,8 @@ def motivo_para_no_publicar(provider):
 
 def _llamar(metodo, ruta, datos, versionada=True):
     """Una llamada a la API de Instagram. Devuelve el JSON o lanza ErrorInstagram."""
-    base = f'{API}/{settings.IG_GRAPH_VERSION}' if versionada else API
+    api = _api()
+    base = f'{api}/{settings.IG_GRAPH_VERSION}' if versionada else api
     url = f'{base}/{ruta.lstrip("/")}'
     cuerpo = urlencode(datos)
     if metodo == 'GET':
@@ -100,6 +117,9 @@ def _token():
 
 
 def renovar_token_si_toca():
+    if not _token_de_instagram():
+        # Token de usuario del sistema: no vence y no existe refresh_access_token para él.
+        return settings.IG_ACCESS_TOKEN
     token, credencial = _token()
     if credencial and timezone.now() - credencial.renovado_en < RENOVAR_CADA:
         return token

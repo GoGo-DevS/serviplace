@@ -7,7 +7,9 @@ anota cada llamada y responde como la API. Lo que se comprueba:
 - se da por publicada SOLO con el id que devuelve Instagram al publicar;
 - una ficha nunca se publica dos veces y los reintentos automáticos tienen tope;
 - confirmar el WhatsApp en comprobaciones la publica; sin la casilla, no llama a Instagram;
-- el token renovado se usa, y se descarta si Diego pega uno nuevo en la variable.
+- el token renovado se usa, y se descarta si Diego pega uno nuevo en la variable;
+- un token de Facebook (EAA…) va a graph.facebook.com y no se renueva; uno de
+  Instagram (IGAA…) va a graph.instagram.com.
 """
 import json
 import time
@@ -26,7 +28,44 @@ from directory import instagram
 from directory.models import Category, Commune, CredencialInstagram, HistoriaInstagram, Provider, Region
 
 User = get_user_model()
-CONECTADO = {'IG_USER_ID': '1784', 'IG_ACCESS_TOKEN': 'token-de-la-variable', 'SITE_URL': 'https://serviplace.cl'}
+CONECTADO = {'IG_USER_ID': '1784', 'IG_ACCESS_TOKEN': 'IGAA-token-de-la-variable', 'SITE_URL': 'https://serviplace.cl'}
+
+
+class RespuestaFalsa:
+    def __init__(self, datos):
+        self.datos = datos
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self):
+        return json.dumps(self.datos).encode()
+
+
+class UrlopenFalso:
+    """Reemplaza urlopen: anota cada URL pedida y responde como la API."""
+
+    def __init__(self):
+        self.urls = []
+        self.cuerpos = []
+
+    def __call__(self, peticion, timeout=None):
+        url = peticion.full_url
+        self.urls.append(url)
+        self.cuerpos.append((peticion.data or b'').decode())
+        ruta = url.split('?')[0]
+        if ruta.endswith('/refresh_access_token'):
+            return RespuestaFalsa({'access_token': 'IGAA-renovado', 'expires_in': 5184000})
+        if ruta.endswith('/media_publish'):
+            return RespuestaFalsa({'id': 'historia-99'})
+        if ruta.endswith('/media'):
+            return RespuestaFalsa({'id': 'contenedor-1'})
+        if ruta.endswith('/contenedor-1'):
+            return RespuestaFalsa({'status_code': 'FINISHED'})
+        raise AssertionError(f'URL inesperada: {ruta}')
 
 
 class InstagramFalso:
@@ -175,14 +214,41 @@ class HistoriasInstagram(TestCase):
         self.assertEqual(falso.contenedores()[0]['access_token'], 'token-renovado')
         self.assertEqual(CredencialInstagram.objects.get(pk=1).token, 'token-renovado')
 
-    @override_settings(IG_ACCESS_TOKEN='token-nuevo-pegado-por-diego')
+    @override_settings(IG_ACCESS_TOKEN='IGAA-token-nuevo-pegado-por-diego')
     def test_token_nuevo_en_la_variable_descarta_el_guardado(self):
         falso = InstagramFalso()
         with mock.patch.object(instagram, '_llamar', falso):
             token = instagram.renovar_token_si_toca()
         # Partió del token nuevo de la variable (no del guardado) y lo renovó.
-        self.assertEqual(falso.llamadas[0][2]['access_token'], 'token-nuevo-pegado-por-diego')
+        self.assertEqual(falso.llamadas[0][2]['access_token'], 'IGAA-token-nuevo-pegado-por-diego')
         self.assertEqual(token, 'token-renovado')
+
+    def _publicar_por_urlopen(self):
+        falso = UrlopenFalso()
+        with mock.patch.object(instagram, 'urlopen', falso), mock.patch.object(time, 'sleep'):
+            historia, ahora = instagram.publicar_historia(Provider.objects.get(pk=self.provider.pk))
+        return historia, ahora, falso
+
+    @override_settings(IG_ACCESS_TOKEN='EAA-token-de-usuario-del-sistema')
+    def test_token_de_facebook_publica_por_graph_facebook_y_no_se_renueva(self):
+        # El que entrega hoy la app "ServiPlace Historias" (inicio de sesión unificado).
+        CredencialInstagram.objects.filter(pk=1).update(renovado_en=timezone.now() - timezone.timedelta(days=30))
+        historia, ahora, falso = self._publicar_por_urlopen()
+        self.assertTrue(ahora)
+        self.assertEqual(historia.media_id, 'historia-99')
+        self.assertTrue(falso.urls)
+        for url in falso.urls:
+            self.assertTrue(url.startswith('https://graph.facebook.com/v23.0/'), url)
+            self.assertNotIn('refresh_access_token', url)
+        # Publicó con el token de la variable tal cual (no hay renovado que usar).
+        self.assertTrue(falso.urls[-1].endswith('/1784/media_publish'))
+        self.assertIn('access_token=EAA-token-de-usuario-del-sistema', falso.cuerpos[-1])
+
+    def test_token_de_instagram_publica_por_graph_instagram(self):
+        historia, ahora, falso = self._publicar_por_urlopen()
+        self.assertTrue(ahora)
+        for url in falso.urls:
+            self.assertTrue(url.startswith('https://graph.instagram.com/v23.0/'), url)
 
     # --- Comprobaciones y formulario ---------------------------------------------
 
