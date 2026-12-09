@@ -739,6 +739,63 @@ PROFESIONES = {
         ],
     },
 
+    # 09-12-2026: grúas, vulcanización y encomiendas los pidió Carlos (CHF
+    # Servicio Técnico) en el grupo Networking TI Chile.
+    'gruas-y-auxilio': {
+        'clientes': 'clientes',
+        'titulo': 'Grúas y auxilio en ruta: consigue clientes',
+        'h1': 'Grúas y auxilio en ruta: conductores de tu zona que quedaron en pana',
+        'meta': 'Perfil de grúa gratis: remolque de autos y camionetas, auxilio en ruta y traslado de vehículos, con tus zonas a la vista. Te escriben directo, sin comisión.',
+        'intro': 'Nadie busca una grúa con calma: la piden con el auto detenido en la calle o en la carretera, y le escriben al primero que muestra a qué zonas llega y qué vehículos puede llevar. Un perfil claro te ahorra la mitad de las preguntas por teléfono.',
+        'buscan': [
+            'Remolque de autos y camionetas que no arrancan o que chocaron.',
+            'Auxilio en ruta: partida con batería y cambio de rueda.',
+            'Traslado de vehículos al taller, a la revisión técnica o entre ciudades.',
+            'Traslado de motos y maquinaria liviana.',
+        ],
+        'credencial': None,
+        'credencial_texto': 'A quien te entrega su auto le tranquiliza saber qué grúa tienes, si es de plataforma o de arrastre, y si cuentas con seguro para el vehículo que trasladas. Dilo en tu perfil.',
+        'tips': [
+            'Di qué grúa tienes: plataforma, arrastre o pluma, y hasta qué peso lleva.',
+            'Cuenta a qué comunas y carreteras llegas, y si atiendes de noche o los fines de semana.',
+            'Aclara si haces auxilio en ruta además del remolque.',
+            'Explica cómo cotizas: por kilómetro, por tramo o con valor fijo dentro de la ciudad.',
+        ],
+        'ejemplo_corta': 'Grúa de plataforma en Maipú para autos y camionetas, también auxilio en ruta de noche.',
+        'ejemplo_larga': 'Tengo grúa de plataforma para autos, camionetas y motos. Hago remolque al taller o a tu casa, traslados entre ciudades y auxilio en ruta: partida con batería y cambio de rueda. Atiendo Maipú, Cerrillos, Padre Hurtado y la Ruta 68, también de noche. Cotizo según los kilómetros y te digo el valor antes de salir.',
+        'faq': [
+            ('Puedo publicar si trabajo con una sola grúa?', 'Sí. Di qué grúa es, qué vehículos lleva y a qué zonas llegas.'),
+            ('ServiPlace cobra comisión por cada remolque?', 'No. Publicar es gratis y el valor lo acuerdas directo con tu cliente.'),
+        ],
+    },
+    'encomiendas-y-mensajeria': {
+        'clientes': 'clientes',
+        'titulo': 'Encomiendas y mensajería: consigue clientes',
+        'h1': 'Encomiendas y mensajería: personas y negocios que necesitan enviar algo hoy',
+        'meta': 'Perfil de mensajería gratis: envío de encomiendas, despachos en el día y trámites, en moto o auto, con tus comunas a la vista. Contacto directo, sin comisión.',
+        'intro': 'Muchos emprendimientos venden por Instagram y no tienen quién les despache, y mucha gente necesita mandar un documento o un paquete en el día. Ganan los mensajeros que dicen claro a qué comunas van, qué tamaño de paquete llevan y cómo confirman la entrega.',
+        'buscan': [
+            'Despachos en el día para emprendimientos que venden por redes.',
+            'Envío de documentos, llaves o paquetes chicos dentro de la ciudad.',
+            'Retiro y entrega de compras en tiendas o en la feria.',
+            'Trámites y entregas de todas las semanas para pymes.',
+        ],
+        'credencial': None,
+        'credencial_texto': 'Quien te entrega un paquete quiere saber que va a llegar y cuándo. Cuenta si mandas una foto o un mensaje al entregar, en qué vehículo trabajas y hasta qué tamaño de paquete llevas.',
+        'tips': [
+            'Di en qué trabajas: moto, bicicleta, auto o furgón, y qué tamaño de paquete llevas.',
+            'Cuenta a qué comunas vas y si haces rutas fijas para negocios.',
+            'Explica cómo confirmas la entrega: foto, mensaje o firma.',
+            'Aclara cómo cobras: por envío, por comuna o con tarifa mensual para negocios.',
+        ],
+        'ejemplo_corta': 'Mensajería en moto en Santiago centro y comunas cercanas, despachos en el día para emprendimientos.',
+        'ejemplo_larga': 'Hago envíos en moto dentro de Santiago: despachos en el día para emprendimientos, documentos y paquetes de hasta 10 kilos. Retiro en tu casa o en tu tienda y te mando una foto cuando entrego. Voy a Santiago centro, Providencia, Ñuñoa, Estación Central y comunas cercanas, y tengo tarifa mensual para negocios que envían todas las semanas.',
+        'faq': [
+            ('Puedo publicar si trabajo en bicicleta?', 'Sí. Di qué tamaño de paquete llevas y a qué comunas llegas.'),
+            ('ServiPlace se queda con una parte de cada envío?', 'No. Publicar es gratis y cobras directo a tu cliente.'),
+        ],
+    },
+
     # ------------------------------------------------------------------ HOGAR
     'gasfiteria': {
         'clientes': 'clientes',
@@ -1053,6 +1110,33 @@ PROFESIONES = {
         'ejemplo_corta': 'Mecánico a domicilio en Quilicura: mantenciones, frenos y diagnóstico con escáner.',
         'ejemplo_larga': 'Soy mecánico automotriz y atiendo a domicilio o en mi taller. Hago mantenciones, cambio de frenos y embrague, y diagnóstico con escáner. Antes de cambiar una pieza te explico qué encontré y te paso el presupuesto. Trabajo en Quilicura, Huechuraba y Conchalí, y el trabajo tiene garantía.',
         'faq': [('¿Puedo publicar si tengo un taller?', 'Sí. Puedes poner la dirección del taller o solo la comuna.'), ('¿Cuánto cuesta publicar?', 'Nada. No cobramos por publicar ni comisión por trabajo.')],
+    },
+    'vulcanizacion': {
+        'clientes': 'clientes',
+        'titulo': 'Vulcanizador a domicilio: consigue clientes',
+        'h1': 'Vulcanización a domicilio: clientes de tu comuna con un neumático en el suelo',
+        'meta': 'Perfil de vulcanización gratis: pinchazos, cambio y reparación de neumáticos a domicilio, con tus comunas y horarios a la vista. Contacto directo, sin comisión.',
+        'intro': 'Un pinchazo pilla a cualquiera saliendo al trabajo o con el auto cargado. Quien busca vulcanización a domicilio quiere saber si llegas a su comuna, cuánto te demoras y si puedes trabajar ahí mismo, en la calle o en el estacionamiento.',
+        'buscan': [
+            'Reparación de pinchazos con parche o tarugo.',
+            'Cambio y montaje de neumáticos nuevos.',
+            'Cambio a la rueda de repuesto cuando no hay herramientas.',
+            'Revisión de presión y estado de los neumáticos antes de un viaje.',
+        ],
+        'credencial': None,
+        'credencial_texto': 'Lo que más tranquiliza es saber que llegas con el equipo para trabajar en la calle: gata, compresor y herramientas. Cuenta qué vehículos atiendes y si das garantía por la reparación.',
+        'tips': [
+            'Di a qué comunas llegas y en cuánto tiempo, más o menos.',
+            'Cuenta qué vehículos atiendes: autos, camionetas, motos o camiones.',
+            'Aclara tus horarios y si atiendes urgencias de noche o los fines de semana.',
+            'Si además tienes taller, di dónde queda.',
+        ],
+        'ejemplo_corta': 'Vulcanización a domicilio en La Florida y Puente Alto, autos y camionetas, también urgencias de noche.',
+        'ejemplo_larga': 'Hago vulcanización a domicilio con camioneta equipada: reparación de pinchazos, cambio y montaje de neumáticos y cambio a la rueda de repuesto. Atiendo autos y camionetas en La Florida, Puente Alto y La Pintana, en la calle, en tu casa o en el estacionamiento de tu trabajo. Respondo urgencias de noche y los fines de semana.',
+        'faq': [
+            ('Puedo publicar si también tengo un taller fijo?', 'Sí. Pon la dirección del taller y marca que también atiendes a domicilio.'),
+            ('Cuánto cobra ServiPlace por cada cliente?', 'Nada. Publicar es gratis y el pago es directo entre tú y tu cliente.'),
+        ],
     },
     'entrenamiento-personal': {
         'clientes': 'alumnos',

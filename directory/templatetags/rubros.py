@@ -75,7 +75,8 @@ _ICONO_RUBRO = {
     'clases-particulares': 'birrete', 'psicopedagogia': 'birrete',
     'manicure-y-estetica': 'brillo', 'belleza-integral': 'brillo', 'maquillaje-profesional': 'brillo',
     'maquillaje-y-cosmetica': 'brillo', 'masajes-y-spa': 'corazon', 'fletes-y-logistica': 'camion',
-    'traslados-y-turismo': 'camion',
+    'traslados-y-turismo': 'camion', 'gruas-y-auxilio': 'camion', 'encomiendas-y-mensajeria': 'camion',
+    'vulcanizacion': 'auto',
 }
 _ICONO_GRUPO = {
     'hogar': 'martillo', 'salud': 'pulso', 'educacion': 'birrete', 'belleza': 'tijera',

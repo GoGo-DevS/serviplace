@@ -245,6 +245,8 @@ PROFESIONES = [
      r'fletes|mudanzas|logistica'),
     ('traslados-y-turismo', r'conductor[a]? (?:de )?(?:transporte de pasajeros|turismo|van|minibus)|chofer de turismo',
      r'transporte de pasajeros|traslados al aeropuerto'),
+    ('gruas-y-auxilio', r'operador[a]? de grua|gruer[oa]', r'gruas?|auxilio en ruta'),
+    ('encomiendas-y-mensajeria', r'mensajer[oa]|repartidor[a]?|courier', r'mensajeria|encomiendas'),
     ('soporte-computacional', r'tecnic[oa] (?:en )?(?:informatica|computacion|redes|soporte)|analista programador[a]?|'
                               r'ingenier[oa] (?:de ejecucion )?(?:en )?(?:informatica|computacion)',
      r'soporte tecnico|soporte computacional'),
@@ -258,6 +260,7 @@ PROFESIONES = [
     ('soldadura', r'soldador[a]?|maestro soldador|estructurer[oa]', r'soldadura|estructuras metalicas'),
     ('mecanica-automotriz', r'mecanic[oa] (?:automotriz|de autos)|tecnic[oa] (?:en )?mecanica automotriz',
      r'mecanica automotriz'),
+    ('vulcanizacion', r'vulcanizador[a]?', r'vulcanizacion'),
     ('edicion-de-video', r'editor[a]? (?:de video|audiovisual)|montajista|postproductor[a]?', r'edicion de video|postproduccion'),
     ('produccion-de-eventos', r'productor[a]? de eventos|organizador[a]? de eventos|wedding planner|event planner',
      r'produccion de eventos|organizacion de eventos'),

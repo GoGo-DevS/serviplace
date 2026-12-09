@@ -65,6 +65,9 @@ SEO_NOMBRES = {
     'maquillaje-y-cosmetica': 'Tienda de maquillaje',
     'fletes-y-logistica': 'Fletes',
     'traslados-y-turismo': 'Transporte de pasajeros',
+    'gruas-y-auxilio': 'Grúa',
+    'vulcanizacion': 'Vulcanización a domicilio',
+    'encomiendas-y-mensajeria': 'Envío de encomiendas',
 }
 
 H, S, E, B, P, T = (Category.HOGAR, Category.SALUD, Category.EDUCACION,
@@ -85,6 +88,8 @@ CATEGORIAS = [
     ('pintura', 'Pintura', 'Pintura interior, exterior y reparación de muros.', '🎨', H, False),
     ('seguridad-hogar', 'Seguridad para el hogar', 'Alarmas, cámaras, cercos y salas de resguardo para tu casa.', '🛡️', H, False),
     ('mecanica-automotriz', 'Mecánica automotriz', 'Mantención, diagnóstico y reparación de autos, en taller o a domicilio.', '🔧', H, False),
+    # 09-12-2026: los pidió Carlos (CHF Servicio Técnico) en el grupo Networking TI Chile.
+    ('vulcanizacion', 'Vulcanización', 'Pinchazos, cambio y reparación de neumáticos, a domicilio o en taller.', '🛞', H, False),
 
     ('kinesiologia', 'Kinesiología', 'Rehabilitación, lesiones deportivas, kinesiología respiratoria y a domicilio.', '💪', S, True),
     ('psicologia', 'Psicología', 'Terapia individual, de pareja e infanto-juvenil, presencial u online.', '🧠', S, True),
@@ -131,6 +136,9 @@ CATEGORIAS = [
 
     ('fletes-y-logistica', 'Fletes y logística', 'Fletes, mudanzas, transporte de carga y logística para empresas.', '🚚', TR, False),
     ('traslados-y-turismo', 'Traslados y turismo', 'Traslados al aeropuerto, tours y transporte de pasajeros para eventos y empresas.', '🚐', TR, False),
+    # 09-12-2026: pedidos en el grupo Networking TI Chile, como Vulcanización.
+    ('gruas-y-auxilio', 'Grúas y auxilio en ruta', 'Remolque de autos y camionetas, auxilio en ruta y traslado de vehículos.', '🚛', TR, False),
+    ('encomiendas-y-mensajeria', 'Encomiendas y mensajería', 'Envío de encomiendas, despachos en el día y mensajería en moto o auto, para personas y negocios.', '📦', TR, False),
 
     ('repuestos-automotrices', 'Repuestos automotrices', 'Repuestos y accesorios para autos, camionetas y 4x4, con local o despacho.', '🔩', T, False),
     ('automotoras', 'Automotoras', 'Venta de vehículos, con financiamiento y recepción en parte de pago.', '🚙', T, False),
