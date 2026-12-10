@@ -78,15 +78,22 @@ class UrlopenFalso:
 class InstagramFalso:
     """Responde como la API de Instagram y anota (método, ruta, datos)."""
 
-    def __init__(self, falla_mencion=False, falla_publicar=False, publica_sin_id=False, rechaza_video=False):
+    def __init__(self, falla_mencion=False, falla_publicar=False, publica_sin_id=False, rechaza_video=False,
+                 publicar_se_corta=False, estado_tras_publicar='FINISHED'):
         self.llamadas = []
+        self.timeouts = []
         self.falla_mencion = falla_mencion
         self.falla_publicar = falla_publicar
         self.publica_sin_id = publica_sin_id
         self.rechaza_video = rechaza_video
+        # media_publish sin respuesta (como Salón Amanda el 09-12) y lo que dice
+        # el contenedor después; None = tampoco se puede preguntar.
+        self.publicar_se_corta = publicar_se_corta
+        self.estado_tras_publicar = estado_tras_publicar
 
-    def __call__(self, metodo, ruta, datos, versionada=True):
+    def __call__(self, metodo, ruta, datos, versionada=True, timeout=10):
         self.llamadas.append((metodo, ruta, dict(datos)))
+        self.timeouts.append((ruta, timeout))
         if ruta == 'refresh_access_token':
             return {'access_token': 'token-renovado', 'expires_in': 5184000}
         if ruta.endswith('/media'):
@@ -96,11 +103,17 @@ class InstagramFalso:
                 raise instagram.ErrorInstagram('HTTP 400: The video format is not supported')
             return {'id': 'contenedor-1'}
         if ruta.endswith('/media_publish'):
+            if self.publicar_se_corta:
+                raise instagram.ErrorInstagram('Sin conexión con Instagram (TimeoutError)')
             if self.falla_publicar:
                 raise instagram.ErrorInstagram('HTTP 500: An unknown error occurred')
             return {} if self.publica_sin_id else {'id': 'historia-99'}
         if ruta == 'contenedor-1':
-            return {'status_code': 'FINISHED'}
+            if not self.publicaciones():
+                return {'status_code': 'FINISHED'}
+            if self.estado_tras_publicar is None:
+                raise instagram.ErrorInstagram('Sin conexión con Instagram (TimeoutError)')
+            return {'status_code': self.estado_tras_publicar}
         raise AssertionError(f'llamada inesperada: {metodo} {ruta}')
 
     def rutas(self):
@@ -201,6 +214,82 @@ class HistoriasInstagram(TestCase):
         self.assertFalse(ahora)
         self.assertFalse(historia.publicada)
         self.assertIn('no devolvió el id', historia.error)
+
+    # --- Publicar sin respuesta (Salón Amanda, 09-12-2026) ----------------------
+
+    def test_publicar_tiene_60_segundos_y_lo_demas_10(self):
+        (historia, ahora), falso = self._publicar()
+        self.assertTrue(ahora)
+        self.assertEqual([t for r, t in falso.timeouts if r.endswith('/media_publish')], [instagram.ESPERA_PUBLICAR])
+        self.assertEqual(instagram.ESPERA_PUBLICAR, 60)
+        self.assertEqual({t for r, t in falso.timeouts if not r.endswith('/media_publish')}, {10})
+
+    def test_sin_respuesta_pero_el_contenedor_quedo_publicado_cuenta_como_publicada(self):
+        (historia, ahora), falso = self._publicar(InstagramFalso(publicar_se_corta=True, estado_tras_publicar='PUBLISHED'))
+        self.assertTrue(ahora)
+        self.assertEqual(historia.media_id, 'contenedor:contenedor-1')
+        self.assertIsNotNone(historia.publicada_en)
+        self.assertIn('quedó publicada', historia.error)
+        # Una sola publicación: no se reintentó nada.
+        self.assertEqual(len(falso.contenedores()), 1)
+        self.assertEqual(len(falso.publicaciones()), 1)
+        # Y ya no sale en pendientes con el botón que la duplicaría.
+        (historia, ahora), falso = self._publicar(forzar=True)
+        self.assertEqual(falso.llamadas, [])
+
+    def test_sin_respuesta_y_el_contenedor_no_salio_queda_el_error(self):
+        (historia, ahora), falso = self._publicar(InstagramFalso(publicar_se_corta=True, estado_tras_publicar='FINISHED'))
+        self.assertFalse(ahora)
+        self.assertFalse(historia.publicada)
+        self.assertIn('Sin conexión con Instagram', historia.error)
+        self.assertEqual(len(falso.publicaciones()), 1)
+
+    def test_sin_respuesta_y_sin_poder_preguntar_avisa_que_hay_que_revisar(self):
+        (historia, ahora), falso = self._publicar(InstagramFalso(publicar_se_corta=True, estado_tras_publicar=None))
+        self.assertFalse(ahora)
+        self.assertFalse(historia.publicada)
+        self.assertIn('revisa @serviplace.cl antes de reintentar', historia.error)
+
+    def test_video_sin_respuesta_no_sube_ademas_la_imagen(self):
+        # El video se publicó sin respuesta y el contenedor no dice nada: subir la
+        # imagen encima podría dejar dos historias de la misma ficha.
+        with self._con_video(), mock.patch.object(historia_video, 'ffmpeg', return_value='ffmpeg'), \
+                mock.patch.object(historia_video, 'armar_mp4', return_value=b'mp4'):
+            (historia, ahora), falso = self._publicar(InstagramFalso(publicar_se_corta=True, estado_tras_publicar=None))
+        self.assertFalse(ahora)
+        self.assertEqual(len(falso.contenedores()), 1)
+        self.assertIn('video_url', falso.contenedores()[0])
+
+    def test_admin_marca_como_publicada_la_que_ya_esta_en_instagram(self):
+        self._publicar(InstagramFalso(publicar_se_corta=True, estado_tras_publicar=None))
+        otra_duenia = User.objects.create_user('ana', password='clave-larga-de-verdad-99')
+        otra = Provider.objects.create(
+            owner=otra_duenia, business_name='Otra Ficha', contact_name='Ana',
+            category=self.provider.category, commune=self.comuna, sector='Centro',
+            description='Otra.', short_description='Otra ficha publicada de verdad por la API.',
+            phone='+56 9 7186 0001', whatsapp_number='56971860001',
+            historia_ig_autorizada=True, whatsapp_confirmado_en=timezone.now(),
+        )
+        publicada = HistoriaInstagram.objects.create(provider=otra, media_id='historia-1', intentos=1,
+                                                     publicada_en=timezone.now() - timezone.timedelta(days=1))
+        fallida = HistoriaInstagram.objects.get(provider=self.provider)
+        admin_user = User.objects.create_superuser('jefe', password='clave-larga-de-verdad-99')
+        self.client.force_login(admin_user)
+        r = self.client.post(reverse('admin:directory_historiainstagram_changelist'), {
+            'action': 'marcar_publicada', '_selected_action': [fallida.pk, publicada.pk]})
+        self.assertEqual(r.status_code, 302)
+        fallida.refresh_from_db()
+        self.assertTrue(fallida.publicada)
+        self.assertEqual(fallida.media_id, 'marcada-a-mano')
+        self.assertEqual(fallida.con_mencion, 'chf.servicioti')
+        # La que ya tenía el id de Instagram no se toca.
+        anterior = publicada.publicada_en
+        publicada.refresh_from_db()
+        self.assertEqual(publicada.media_id, 'historia-1')
+        self.assertEqual(publicada.publicada_en, anterior)
+        # Y el botón ya no la vuelve a publicar.
+        (historia, ahora), falso = self._publicar(forzar=True)
+        self.assertEqual(falso.llamadas, [])
 
     def test_nunca_publica_dos_veces_la_misma_ficha(self):
         self._publicar()

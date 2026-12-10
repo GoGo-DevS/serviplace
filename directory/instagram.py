@@ -54,6 +54,11 @@ RENOVAR_CADA = timezone.timedelta(days=20)
 # producción se publica en segundo plano (publicar_en_segundo_plano).
 ESPERAS = (0, 2, 3, 5)
 ESPERAS_VIDEO = (5, 5, 5, 10, 10, 10, 15, 15, 15)
+# 09-12-2026: con 10 s, media_publish se cortó en la historia de Salón Amanda y
+# Instagram la publicó igual. Publicar puede tardar: se le dan 60 s, y si aun así
+# se corta, se pregunta al contenedor (ESPERAS_CONFIRMAR) antes de darla por fallida.
+ESPERA_PUBLICAR = 60
+ESPERAS_CONFIRMAR = (0, 5, 10)
 # Dónde queda la etiqueta (0 a 1): sobre el "@usuario" escrito al pie de la
 # historia (historia.LINEA_PIE), así tocarlo abre su perfil.
 MENCION_X, MENCION_Y = 0.5, 0.81
@@ -94,7 +99,7 @@ def motivo_para_no_publicar(provider):
     return ''
 
 
-def _llamar(metodo, ruta, datos, versionada=True):
+def _llamar(metodo, ruta, datos, versionada=True, timeout=10):
     """Una llamada a la API de Instagram. Devuelve el JSON o lanza ErrorInstagram."""
     api = _api()
     base = f'{api}/{settings.IG_GRAPH_VERSION}' if versionada else api
@@ -105,7 +110,7 @@ def _llamar(metodo, ruta, datos, versionada=True):
     else:
         peticion = Request(url, data=cuerpo.encode(), method='POST')
     try:
-        with urlopen(peticion, timeout=10) as respuesta:
+        with urlopen(peticion, timeout=timeout) as respuesta:
             return json.loads(respuesta.read().decode() or '{}')
     except HTTPError as e:
         try:
@@ -198,11 +203,40 @@ def _publicar_contenedor(datos, token, esperas, estado):
         _esperar_listo(contenedor, token, esperas)
     except ErrorInstagram as e:
         raise ErrorContenedor(str(e)) from None
-    media_id = _llamar('POST', f'{settings.IG_USER_ID}/media_publish',
-                       {'creation_id': contenedor, 'access_token': token}).get('id')
+    try:
+        media_id = _llamar('POST', f'{settings.IG_USER_ID}/media_publish',
+                           {'creation_id': contenedor, 'access_token': token}, timeout=ESPERA_PUBLICAR).get('id')
+    except ErrorInstagram as e:
+        # La respuesta no llegó, pero la historia puede haber salido igual.
+        # Reintentar a ciegas la duplicaría: se le pregunta al contenedor.
+        estado_final = _estado_tras_publicar(contenedor, token)
+        if estado_final == 'PUBLISHED':
+            estado['notas'].append(f'Instagram tardó en confirmar ({e}), pero la historia quedó publicada')
+            return f'contenedor:{contenedor}'[:40]
+        if estado_final in ('FINISHED', 'ERROR', 'EXPIRED'):
+            raise
+        raise ErrorInstagram(f'{e}. No se pudo saber si salió: revisa @serviplace.cl antes de reintentar') from None
     if not media_id:
         raise ErrorInstagram('Instagram no devolvió el id de la historia publicada')
     return str(media_id)
+
+
+def _estado_tras_publicar(contenedor, token):
+    """Estado del contenedor después de un media_publish sin respuesta:
+    PUBLISHED si la historia salió; '' si tampoco se pudo preguntar."""
+    estado_final = ''
+    for espera in ESPERAS_CONFIRMAR:
+        if espera:
+            time.sleep(espera)
+        try:
+            estado_final = _llamar('GET', contenedor, {'fields': 'status_code', 'access_token': token}).get(
+                'status_code') or ''
+        except ErrorInstagram:
+            estado_final = ''
+            continue
+        if estado_final == 'PUBLISHED':
+            break
+    return estado_final
 
 
 def _video(provider, usuario, notas):

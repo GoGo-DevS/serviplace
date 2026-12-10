@@ -95,9 +95,24 @@ class HistoriaInstagramAdmin(admin.ModelAdmin):
     list_display = ('provider', 'publicada_en', 'con_mencion', 'intentos', 'error')
     search_fields = ('provider__business_name', 'con_mencion')
     readonly_fields = ('provider', 'intentos', 'media_id', 'con_mencion', 'error', 'creada_en', 'publicada_en')
+    actions = ['marcar_publicada']
 
     def has_add_permission(self, request):
         return False
+
+    @admin.action(description='Marcar como publicada (ya está en Instagram)')
+    def marcar_publicada(self, request, queryset):
+        # 09-12-2026: la de Salón Amanda salió en Instagram aunque la respuesta se
+        # cortó, y quedó como fallida: su botón "Publicar historia" la duplicaría.
+        # Usar solo después de verla en @serviplace.cl.
+        marcadas = 0
+        for historia in queryset.filter(media_id='').select_related('provider'):
+            historia.media_id = 'marcada-a-mano'
+            historia.con_mencion = historia.provider.usuario_instagram
+            historia.publicada_en = timezone.now()
+            historia.save(update_fields=['media_id', 'con_mencion', 'publicada_en'])
+            marcadas += 1
+        self.message_user(request, f'{marcadas} marcada(s) como publicada(s).', messages.SUCCESS)
 
 
 @admin.register(ProviderImage)
