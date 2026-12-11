@@ -112,7 +112,17 @@ class HistoriaDelDia(TestCase):
         with mock.patch.object(timezone, 'now', return_value=MEDIODIA):
             self.assertEqual(instagram.candidatas_del_dia(), [otra])
 
-    def test_ninguna_se_repite_antes_de_7_dias(self):
+    def test_los_dias_se_cuentan_por_fecha_y_no_por_hora(self):
+        # Salió hace DIAS_ENTRE_HISTORIAS días a las 22:00; hoy al mediodía le toca.
+        ficha = self._ficha('Salió de noche')
+        HistoriaDiaria.objects.create(
+            fecha=HOY - timezone.timedelta(days=instagram.DIAS_ENTRE_HISTORIAS), provider=ficha, media_id='x',
+            intentos=1, publicada_en=MEDIODIA + timezone.timedelta(hours=10)
+            - timezone.timedelta(days=instagram.DIAS_ENTRE_HISTORIAS))
+        with mock.patch.object(timezone, 'now', return_value=MEDIODIA):
+            self.assertEqual(instagram.candidatas_del_dia(), [ficha])
+
+    def test_ninguna_se_repite_antes_de_los_dias_minimos(self):
         ficha = self._ficha('Única')
         self._ya_salio(ficha, instagram.DIAS_ENTRE_HISTORIAS - 1)
         (dia, ahora), falso = self._publicar()

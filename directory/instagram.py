@@ -328,8 +328,9 @@ def publicar_en_segundo_plano(provider_id, forzar=False):
 # Diego: "la idea es que todos los días". Una ficha por día, rotando entre las que
 # marcaron la casilla. La que lleva más tiempo sin salir va primero, y ninguna se
 # repite antes de DIAS_ENTRE_HISTORIAS: con pocas fichas, mejor un día sin
-# historia que la misma ficha cada tres días.
-DIAS_ENTRE_HISTORIAS = 7
+# historia que la misma ficha cada dos días. Se cuenta por FECHA, no por hora:
+# una que salió el lunes a las 22:00 vuelve a poder salir el sábado al mediodía.
+DIAS_ENTRE_HISTORIAS = 5
 # Horas (de Chile) en que el reloj puede publicarla: nada de historias a las 4 AM.
 HORARIO_DEL_DIA = (10, 21)
 
@@ -346,8 +347,11 @@ def candidatas_del_dia(ahora=None):
     for provider_id, cuando in publicadas:
         if provider_id and cuando and (provider_id not in ultima or cuando > ultima[provider_id]):
             ultima[provider_id] = cuando
-    limite = ahora - timezone.timedelta(days=DIAS_ENTRE_HISTORIAS)
-    fichas = [p for p in fichas if not motivo_para_no_publicar(p) and not (ultima.get(p.pk) and ultima[p.pk] > limite)]
+    hoy = timezone.localdate(ahora)
+
+    def muy_reciente(p):
+        return p.pk in ultima and (hoy - timezone.localdate(ultima[p.pk])).days < DIAS_ENTRE_HISTORIAS
+    fichas = [p for p in fichas if not motivo_para_no_publicar(p) and not muy_reciente(p)]
     # Las que nunca salieron primero; después, la que salió hace más tiempo.
     return sorted(fichas, key=lambda p: (p.pk in ultima, ultima.get(p.pk) or p.created_at, p.pk))
 
