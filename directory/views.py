@@ -1,23 +1,26 @@
+import hmac
 from urllib.parse import quote
 
 from django.conf import settings
 from django.core.cache import cache
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db.models import Count, F, Prefetch, Q
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 
 from leads.models import LeadEvent
 from leads.registro import es_bot, registrar, sanear_busqueda
 
 from core import guias
 
-from . import indexables, seo
+from . import indexables, instagram, seo
 from .busqueda import rubros_de_la_busqueda
 from .catalogo import categorias_por_grupo, grupos_de, perfiles_por_rubro
 from .historia import dibujar as dibujar_historia
-from .models import Category, Commune, Provider, ProviderImage, Region
+from .models import Category, Commune, HistoriaDiaria, Provider, ProviderImage, Region
 
 # Cuántos prestadores por página. 24 entra en 3 columnas en escritorio y en 2
 # en tablet sin dejar una fila coja, y en el teléfono son ~6 pantallas de
@@ -416,6 +419,34 @@ def historia(request, slug):
     # Con la ?v= de la versión actual la imagen no cambia: el navegador la guarda un día.
     respuesta['Cache-Control'] = f'public, max-age={86400 if request.GET.get("v") == version else 300}'
     respuesta['Content-Disposition'] = f'inline; filename="serviplace-{provider.slug}.jpg"'
+    respuesta['X-Robots-Tag'] = 'noindex'
+    return respuesta
+
+
+@csrf_exempt
+def historia_del_dia_reloj(request, clave):
+    """La llama cron-job.org (11-12-2026): publica la historia del día en un hilo
+    aparte si todavía no salió. Llamarla de nuevo no publica otra (una por
+    fecha), así el reloj puede reintentar a la media hora sin miedo."""
+    if not hmac.compare_digest(clave, instagram.clave_del_reloj()):
+        raise Http404
+    if not instagram.configurado():
+        estado, codigo = 'Instagram no está conectado', 200
+    elif not instagram.dentro_del_horario():
+        estado, codigo = 'fuera de horario', 200
+    else:
+        dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
+        if dia and dia.publicada:
+            estado, codigo = 'ya salió la de hoy', 200
+        elif dia and dia.intentos >= HistoriaDiaria.MAX_INTENTOS:
+            estado, codigo = 'sin más intentos hoy', 200
+        elif settings.IG_PUBLICAR_EN_HILO:
+            instagram.publicar_del_dia_en_segundo_plano()
+            estado, codigo = 'publicando', 202
+        else:
+            dia, ahora = instagram.publicar_historia_del_dia()
+            estado, codigo = ('publicada' if ahora else (dia.error if dia else 'nada')), 200
+    respuesta = JsonResponse({'estado': estado}, status=codigo)
     respuesta['X-Robots-Tag'] = 'noindex'
     return respuesta
 

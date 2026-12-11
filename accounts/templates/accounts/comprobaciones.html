@@ -41,6 +41,27 @@
     <p class="mb-0">{% for h in historias_publicadas %}{{ h.provider.business_name }} ({{ h.publicada_en|date:"d-m H:i" }}{% if h.con_mencion %}, @{{ h.con_mencion }}{% endif %}){% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   </div>
 
+  <div class="detail-block" id="historia-del-dia">
+    {% comment %}11-12-2026: una ficha por día en las historias, rotando entre las que marcaron la casilla.{% endcomment %}
+    <h2>Historia del día</h2>
+    <p class="form-text">Cada día sale una ficha con la casilla marcada: la que lleva más tiempo sin salir, y ninguna se repite antes de {{ dias_entre_historias }} días. La publica el reloj entre las {{ horario_del_dia.0 }}:00 y las {{ horario_del_dia.1 }}:00.</p>
+    {% if ig_conectado %}
+    <div class="comprobacion-fila">
+      <div>{% with d=historias_del_dia.0 %}{% if d and d.fecha == hoy and d.publicada %}<b>Hoy ya salió:</b> {{ d.provider.business_name }} ({{ d.publicada_en|date:"H:i" }}{% if d.con_mencion %}, @{{ d.con_mencion }}{% endif %})
+        {% elif siguiente_del_dia %}<b>Le toca:</b> {{ siguiente_del_dia.business_name }}{% if siguiente_del_dia.usuario_instagram %} · @{{ siguiente_del_dia.usuario_instagram }}{% else %} · sin Instagram, sale sin mención{% endif %}
+        {% else %}<span class="text-muted">Ninguna ficha con la casilla marcada lleva {{ dias_entre_historias }} días sin salir.</span>{% endif %}
+        {% if d and d.fecha == hoy and not d.publicada and d.error %}<br><span class="text-muted">Intento {{ d.intentos }}: {{ d.error }}</span>{% endif %}{% endwith %}</div>
+      <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="historia_del_dia">
+        <button class="btn btn-primary btn-sm" type="submit">Publicar la de hoy</button></form>
+    </div>
+    {% if historias_del_dia %}<p class="form-text mt-3 mb-1"><b>Últimos días:</b></p>
+    <p class="mb-2">{% for d in historias_del_dia %}{{ d.fecha|date:"d-m" }}: {% if d.publicada %}{{ d.provider.business_name }}{% elif d.provider %}{{ d.provider.business_name }} (no salió){% else %}sin historia{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    <details><summary class="form-text">Dirección para el reloj (cron-job.org)</summary>
+      <p class="form-text mb-1">Pégala en cron-job.org, una vez al día a las 12:00 y otra a las 12:30 por si la primera falla. Llamarla de nuevo no publica otra. No la compartas: con ella cualquiera adelanta la historia del día.</p>
+      <input class="form-control form-control-sm" type="text" readonly value="{{ url_reloj }}"></details>
+    {% endif %}
+  </div>
+
   <div class="detail-block">
     {% comment %}11-11-2026: "Hazte verificado" promete que el equipo revisó y confirmó los datos. Se da ficha por ficha.{% endcomment %}
     <h2>Verificado por revisar <small class="text-muted">{{ por_verificar|length }}</small></h2>

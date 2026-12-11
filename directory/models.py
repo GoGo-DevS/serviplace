@@ -745,6 +745,39 @@ class HistoriaInstagram(models.Model):
         return bool(self.media_id)
 
 
+class HistoriaDiaria(models.Model):
+    """La historia del día (11-12-2026). Diego: "la idea es que todos los días".
+
+    Cada día sale una ficha en las historias de @serviplace.cl, rotando entre
+    las que marcaron la casilla: la que lleva más tiempo sin salir. Una fila
+    por fecha (unique): aunque el reloj llame varias veces, sale una sola.
+    Igual que HistoriaInstagram, cuenta como publicada solo con el media_id.
+    """
+    MAX_INTENTOS = 3
+
+    fecha = models.DateField(unique=True)
+    provider = models.ForeignKey(Provider, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='historias_diarias')
+    intentos = models.PositiveSmallIntegerField(default=0)
+    media_id = models.CharField(max_length=40, blank=True)
+    con_mencion = models.CharField('usuario etiquetado', max_length=30, blank=True)
+    error = models.TextField(blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    publicada_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('-fecha',)
+        verbose_name = 'historia del día'
+        verbose_name_plural = 'historias del día'
+
+    def __str__(self):
+        return f'Historia del {self.fecha:%d-%m-%Y}'
+
+    @property
+    def publicada(self):
+        return bool(self.media_id)
+
+
 class CredencialInstagram(models.Model):
     """El token de Instagram ya renovado (09-12-2026). Uno solo.
 

@@ -8,6 +8,7 @@ from django.contrib.auth.views import LoginView
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
@@ -16,7 +17,7 @@ from django.views.decorators.http import require_POST
 from core.antispam import excede_limite_ip, ip_cliente
 from directory import instagram
 from directory.forms import ProviderReportForm
-from directory.models import HistoriaInstagram, Provider, ProviderReport
+from directory.models import HistoriaDiaria, HistoriaInstagram, Provider, ProviderReport
 from leads.models import LeadEvent
 from leads.registro import registrar
 
@@ -305,6 +306,10 @@ def comprobaciones(request):
                 Provider.objects.filter(pk=provider.pk).update(is_verified=dar)
                 messages.success(request, f'{"Verificado" if dar else "Quitado el verificado"}: {provider.business_name}.')
             return redirect('accounts:comprobaciones')
+        if request.POST.get('accion') == 'historia_del_dia':
+            # 11-12-2026: el botón de "Historia del día", por si el reloj no llamó.
+            _avisar_historia_del_dia(request)
+            return redirect('accounts:comprobaciones')
         if request.POST.get('accion') == 'historia' and provider:
             # El botón de "Historias de Instagram por publicar": reintenta aunque
             # ya se hayan gastado los intentos automáticos.
@@ -355,6 +360,13 @@ def comprobaciones(request):
                                  .exclude(historia_ig__media_id__gt='').select_related('historia_ig')),
         'historias_publicadas': (HistoriaInstagram.objects.exclude(media_id='').select_related('provider')
                                  .order_by('-publicada_en')[:10]),
+        'historias_del_dia': HistoriaDiaria.objects.select_related('provider')[:7],
+        'hoy': timezone.localdate(),
+        'siguiente_del_dia': (instagram.candidatas_del_dia() or [None])[0],
+        'dias_entre_historias': instagram.DIAS_ENTRE_HISTORIAS,
+        'horario_del_dia': instagram.HORARIO_DEL_DIA,
+        'url_reloj': request.build_absolute_uri(
+            reverse('directory:historia_del_dia_reloj', args=[instagram.clave_del_reloj()])),
         'url_rnpi': 'https://rnpi.superdesalud.gob.cl/',
         'url_sec': 'https://www.chileatiende.gob.cl/fichas/67276-buscador-de-instaladores-electricos-y-de-gas-autorizados-por-la-sec',
         'page_title': 'Comprobaciones | ServiPlace',
@@ -397,6 +409,25 @@ def _wa_digitos(numero):
     if len(digitos) == 9 and digitos.startswith('9'):
         digitos = '56' + digitos
     return digitos if len(digitos) == 11 and digitos.startswith('569') else ''
+
+
+def _avisar_historia_del_dia(request):
+    if not instagram.configurado():
+        messages.error(request, 'Instagram no está conectado.')
+        return
+    dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
+    if dia and dia.publicada:
+        messages.info(request, f'La historia de hoy ya salió: {dia.provider}.')
+        return
+    if settings.IG_PUBLICAR_EN_HILO:
+        instagram.publicar_del_dia_en_segundo_plano(forzar=True)
+        messages.info(request, 'Publicando la historia del día. En uno o dos minutos recarga esta página.')
+        return
+    dia, ahora = instagram.publicar_historia_del_dia(forzar=True)
+    if ahora:
+        messages.success(request, f'Historia del día publicada: {dia.provider}.')
+    else:
+        messages.error(request, f'La historia del día no salió: {dia.error if dia else "Instagram no está conectado"}.')
 
 
 @login_required

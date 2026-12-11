@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import (Category, Commune, HistoriaInstagram, Provider, ProviderApplication, ProviderImage,
+from .models import (Category, Commune, HistoriaDiaria, HistoriaInstagram, Provider, ProviderApplication, ProviderImage,
                      ProviderReport, Region)
 
 
@@ -113,6 +113,16 @@ class HistoriaInstagramAdmin(admin.ModelAdmin):
             historia.save(update_fields=['media_id', 'con_mencion', 'publicada_en'])
             marcadas += 1
         self.message_user(request, f'{marcadas} marcada(s) como publicada(s).', messages.SUCCESS)
+
+
+@admin.register(HistoriaDiaria)
+class HistoriaDiariaAdmin(admin.ModelAdmin):
+    """Solo para mirar: la publica el reloj o el botón de /cuenta/comprobaciones/."""
+    list_display = ('fecha', 'provider', 'publicada_en', 'con_mencion', 'intentos', 'error')
+    readonly_fields = ('fecha', 'provider', 'intentos', 'media_id', 'con_mencion', 'error', 'creada_en', 'publicada_en')
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(ProviderImage)

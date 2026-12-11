@@ -25,6 +25,7 @@ va contra graph.facebook.com y no vence. Un token de Instagram Login (empieza
 con IG) va contra graph.instagram.com y dura 60 días, por eso se renueva.
 """
 import hashlib
+import hmac
 import json
 import logging
 import threading
@@ -40,7 +41,7 @@ from django.utils import timezone
 
 from . import historia_video
 from .historia import dibujar
-from .models import CredencialInstagram, HistoriaInstagram, Provider
+from .models import CredencialInstagram, HistoriaDiaria, HistoriaInstagram, Provider
 
 logger = logging.getLogger(__name__)
 
@@ -251,6 +252,28 @@ def _video(provider, usuario, notas):
         return ''
 
 
+def _publicar_ficha(provider, token, estado):
+    """Publica la historia de la ficha: primero el video con música; si el
+    video no se puede armar o Instagram lo rechaza antes de publicarlo, la
+    imagen. Devuelve el media_id o lanza ErrorInstagram."""
+    imagen = (f'{settings.SITE_URL}{reverse("directory:historia", args=[provider.slug])}'
+              f'?v={provider.version_historia}' + ('&mencion=1' if estado['usuario'] else ''))
+    media_id = ''
+    video = _video(provider, estado['usuario'], estado['notas'])
+    if video:
+        try:
+            media_id = _publicar_contenedor(
+                {'video_url': video, 'media_type': 'STORIES', 'access_token': token},
+                token, ESPERAS_VIDEO, estado)
+        except ErrorContenedor as e:
+            estado['notas'].append(f'Instagram no aceptó el video ({e}); salió la imagen, sin música')
+    if not media_id:
+        media_id = _publicar_contenedor(
+            {'image_url': imagen, 'media_type': 'STORIES', 'access_token': token},
+            token, ESPERAS, estado)
+    return media_id
+
+
 def publicar_historia(provider, forzar=False):
     """Publica la historia de la ficha si corresponde.
 
@@ -270,22 +293,8 @@ def publicar_historia(provider, forzar=False):
         historia.intentos += 1
         token = renovar_token_si_toca()
         estado = {'usuario': provider.usuario_instagram, 'notas': []}
-        imagen = (f'{settings.SITE_URL}{reverse("directory:historia", args=[provider.slug])}'
-                  f'?v={provider.version_historia}' + ('&mencion=1' if estado['usuario'] else ''))
         try:
-            media_id = ''
-            video = _video(provider, estado['usuario'], estado['notas'])
-            if video:
-                try:
-                    media_id = _publicar_contenedor(
-                        {'video_url': video, 'media_type': 'STORIES', 'access_token': token},
-                        token, ESPERAS_VIDEO, estado)
-                except ErrorContenedor as e:
-                    estado['notas'].append(f'Instagram no aceptó el video ({e}); salió la imagen, sin música')
-            if not media_id:
-                media_id = _publicar_contenedor(
-                    {'image_url': imagen, 'media_type': 'STORIES', 'access_token': token},
-                    token, ESPERAS, estado)
+            media_id = _publicar_ficha(provider, token, estado)
         except ErrorInstagram as e:
             historia.error = ' · '.join([*estado['notas'], str(e)])[:1000]
             historia.save(update_fields=['intentos', 'error'])
@@ -311,5 +320,102 @@ def publicar_en_segundo_plano(provider_id, forzar=False):
         finally:
             close_old_connections()
     hilo = threading.Thread(target=tarea, name=f'historia-ig-{provider_id}', daemon=True)
+    hilo.start()
+    return hilo
+
+
+# --- La historia del día (11-12-2026) -------------------------------------------
+# Diego: "la idea es que todos los días". Una ficha por día, rotando entre las que
+# marcaron la casilla. La que lleva más tiempo sin salir va primero, y ninguna se
+# repite antes de DIAS_ENTRE_HISTORIAS: con pocas fichas, mejor un día sin
+# historia que la misma ficha cada tres días.
+DIAS_ENTRE_HISTORIAS = 7
+# Horas (de Chile) en que el reloj puede publicarla: nada de historias a las 4 AM.
+HORARIO_DEL_DIA = (10, 21)
+
+
+def candidatas_del_dia(ahora=None):
+    """Las fichas que pueden salir hoy, la que lleva más tiempo sin salir primero
+    (contando la primera historia y las del día)."""
+    ahora = ahora or timezone.now()
+    fichas = list(Provider.objects.publicos().filter(
+        historia_ig_autorizada=True, whatsapp_confirmado_en__isnull=False, owner__isnull=False))
+    ultima = {}
+    publicadas = [*HistoriaDiaria.objects.exclude(media_id='').values_list('provider_id', 'publicada_en'),
+                  *HistoriaInstagram.objects.exclude(media_id='').values_list('provider_id', 'publicada_en')]
+    for provider_id, cuando in publicadas:
+        if provider_id and cuando and (provider_id not in ultima or cuando > ultima[provider_id]):
+            ultima[provider_id] = cuando
+    limite = ahora - timezone.timedelta(days=DIAS_ENTRE_HISTORIAS)
+    fichas = [p for p in fichas if not motivo_para_no_publicar(p) and not (ultima.get(p.pk) and ultima[p.pk] > limite)]
+    # Las que nunca salieron primero; después, la que salió hace más tiempo.
+    return sorted(fichas, key=lambda p: (p.pk in ultima, ultima.get(p.pk) or p.created_at, p.pk))
+
+
+def dentro_del_horario(ahora=None):
+    hora = timezone.localtime(ahora or timezone.now()).hour
+    return HORARIO_DEL_DIA[0] <= hora < HORARIO_DEL_DIA[1]
+
+
+def clave_del_reloj():
+    """La clave de la URL que llama el reloj (cron-job.org). Sale de SECRET_KEY,
+    así no hace falta otra variable en Render; solo el staff la ve, en
+    /cuenta/comprobaciones/."""
+    return hmac.new(settings.SECRET_KEY.encode(), b'historia-del-dia', hashlib.sha256).hexdigest()[:32]
+
+
+def publicar_historia_del_dia(hoy=None, forzar=False):
+    """Publica la historia de hoy si todavía no salió. Devuelve (dia, publicada_ahora).
+
+    La fila del día queda bloqueada mientras se publica: si el reloj llama dos
+    veces seguidas, la segunda espera y ve que ya salió. Si falla, el siguiente
+    llamado reintenta la misma ficha, hasta MAX_INTENTOS en el día. `forzar` es el
+    botón de comprobaciones: reintenta aunque se hayan gastado esos intentos.
+    """
+    if not configurado():
+        return None, False
+    hoy = hoy or timezone.localdate()
+    with transaction.atomic():
+        dia, _ = HistoriaDiaria.objects.select_for_update().get_or_create(fecha=hoy)
+        if dia.publicada or (dia.intentos >= HistoriaDiaria.MAX_INTENTOS and not forzar):
+            return dia, False
+        provider = dia.provider
+        if provider is None or motivo_para_no_publicar(provider):
+            candidatas = candidatas_del_dia()
+            provider = candidatas[0] if candidatas else None
+        if provider is None:
+            dia.error = (f'Ninguna ficha con la casilla marcada lleva {DIAS_ENTRE_HISTORIAS} días '
+                         f'o más sin salir en una historia')
+            dia.save(update_fields=['error'])
+            return dia, False
+        dia.provider = provider
+        dia.intentos += 1
+        token = renovar_token_si_toca()
+        estado = {'usuario': provider.usuario_instagram, 'notas': []}
+        try:
+            media_id = _publicar_ficha(provider, token, estado)
+        except ErrorInstagram as e:
+            dia.error = ' · '.join([*estado['notas'], str(e)])[:1000]
+            dia.save(update_fields=['provider', 'intentos', 'error'])
+            return dia, False
+        dia.media_id = media_id
+        dia.con_mencion = estado['usuario']
+        dia.error = ' · '.join(estado['notas'])[:1000]
+        dia.publicada_en = timezone.now()
+        dia.save(update_fields=['provider', 'intentos', 'media_id', 'con_mencion', 'error', 'publicada_en'])
+        return dia, True
+
+
+def publicar_del_dia_en_segundo_plano(forzar=False):
+    """Igual que publicar_en_segundo_plano, para la historia del día."""
+    def tarea():
+        close_old_connections()
+        try:
+            publicar_historia_del_dia(forzar=forzar)
+        except Exception:
+            logger.exception('Falló la historia del día')
+        finally:
+            close_old_connections()
+    hilo = threading.Thread(target=tarea, name='historia-del-dia', daemon=True)
     hilo.start()
     return hilo
