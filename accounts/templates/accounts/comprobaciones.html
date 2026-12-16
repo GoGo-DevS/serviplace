@@ -9,6 +9,16 @@
 </section>
 
 <section class="container py-4 comprobaciones">
+  {% if avisar %}
+  <div class="detail-block" id="avisar">
+    {% comment %}16-12-2026: recién confirmado. El mensaje lo manda Diego, de un clic: confirma, le pide que comparta y nos etiquete.{% endcomment %}
+    <h2>Avísale a {{ avisar.p.business_name }}</h2>
+    <p class="form-text">Su WhatsApp quedó confirmado. El botón abre su chat con este mensaje escrito: revísalo y envíalo.</p>
+    <p class="comprobacion-mensaje" style="white-space:pre-line">{{ avisar.texto }}</p>
+    <a class="btn btn-success btn-sm" href="{{ avisar.url }}" target="_blank" rel="noopener">Abrir su WhatsApp con el mensaje</a>
+  </div>
+  {% endif %}
+
   <div class="detail-block">
     <h2>WhatsApp por confirmar <small class="text-muted">{{ whatsapp|length }}</small></h2>
     <p class="form-text">Confírmalo solo si en tu WhatsApp llegó el mensaje con <b>ese código</b> desde <b>ese número</b>.</p>

@@ -27,6 +27,9 @@ botón abre la imagen sola. El comportamiento está en base.html.
           <b>Agrega el sticker «Enlace»</b> y pega el link de la ficha.
           <button class="btn btn-outline-primary btn-sm" type="button" data-copiar="{{ provider.enlace_historia }}">Copiar link</button>
         </li>
+        {% if origen != 'historias' %}{# 16-12-2026: en /cuenta/historias/ la sube la propia @serviplace.cl #}
+        <li><b>Etiquétanos @serviplace.cl</b> con el sticker «Mención» y la compartimos en nuestras historias.</li>
+        {% endif %}
       </ol>
       <p class="historia-nota">Quien toque el enlace llega a la ficha y escribe directo por WhatsApp.</p>
     </div>

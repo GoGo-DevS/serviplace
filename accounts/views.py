@@ -323,6 +323,8 @@ def comprobaciones(request):
                 # 09-12-2026: confirmar el WhatsApp es cuando Diego ya miró la
                 # ficha; si el profesional lo autorizó, su historia sale ahora.
                 _avisar_historia(request, Provider.objects.get(pk=provider.pk))
+                # 16-12-2026: y queda a un clic el mensaje para avisarle (abajo).
+                return redirect(f'{reverse("accounts:comprobaciones")}?avisar={provider.pk}#avisar')
         return redirect('accounts:comprobaciones')
 
     publicos = Provider.objects.publicos().select_related('commune').order_by('-created_at')
@@ -336,7 +338,17 @@ def comprobaciones(request):
                  .select_related('profile')
                  .prefetch_related('providers')
                  .order_by('-date_joined'))
+    avisar = None
+    if (request.GET.get('avisar') or '').isdigit():
+        confirmado = (Provider.objects.publicos().filter(pk=request.GET['avisar'], whatsapp_confirmado_en__isnull=False)
+                      .select_related('category', 'commune').first())
+        numero = _wa_digitos(confirmado.whatsapp_number) if confirmado else ''
+        if numero:
+            texto = mensaje_whatsapp_confirmado(confirmado)
+            avisar = {'p': confirmado, 'texto': texto,
+                      'url': f'https://wa.me/{numero}?{urlencode({"text": texto})}'}
     return render(request, 'accounts/comprobaciones.html', {
+        'avisar': avisar,
         'sin_ficha': [
             {'u': u, 'fichas': list(u.providers.all()),
              'wa': _wa_digitos(getattr(getattr(u, 'profile', None), 'whatsapp', ''))}
@@ -402,6 +414,32 @@ def _avisar_historia(request, provider, forzar=False):
             messages.warning(request, historia.error)
     elif not historia.publicada:
         messages.error(request, f'No se pudo publicar la historia de {provider.business_name}: {historia.error}')
+
+
+def mensaje_whatsapp_confirmado(provider):
+    """Lo que Diego le manda al profesional al confirmarle el WhatsApp (16-12-2026).
+
+    Diego: "un mensaje que induzca a que comparta en IG y nos etiquete". Lleva
+    su imagen de historia lista para subir y el link de su ficha para el
+    sticker de enlace. Solo dice lo que el sistema hace: el sello existe, el
+    WhatsApp confirmado sube en los listados (ProviderQuerySet.por_confianza) y
+    la historia en @serviplace.cl sale sola si marcó la casilla.
+    """
+    nombre = (provider.contact_name or '').split()[:1] or [provider.business_name]
+    lineas = [f'Hola {nombre[0]}! Gracias por escribirnos 🙌 Tu WhatsApp ya quedó confirmado en ServiPlace: '
+              f'tu ficha lleva el sello y sale antes en los listados.']
+    if provider.historia_ig_autorizada:
+        usuario = provider.usuario_instagram
+        lineas.append('Además, tu ficha va a salir en las historias de @serviplace.cl'
+                      + (f' con tu @{usuario} etiquetado.' if usuario else '.'))
+    else:
+        editar = reverse('accounts:provider_edit', args=[provider.slug])
+        lineas.append('Si quieres que también la publiquemos en las historias de @serviplace.cl, '
+                      f'marca la casilla de Instagram al editar tu ficha: {settings.SITE_URL}{editar}')
+    lineas.append('Te dejo tu imagen para que la subas a tu historia. Etiquétanos @serviplace.cl y la '
+                  f'compartimos en la nuestra:\n{settings.SITE_URL}{provider.url_historia}')
+    lineas.append(f'Para el sticker de enlace, usa este link a tu ficha:\n{provider.enlace_historia}')
+    return '\n\n'.join(lineas)
 
 
 def _wa_digitos(numero):
