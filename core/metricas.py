@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import Http404
 from django.shortcuts import render
@@ -23,13 +23,15 @@ from leads.models import LeadEvent
 from leads.numeros import personas, por_ficha, sumar
 
 PERIODOS = (7, 30, 90)
+FICHAS_EN_SERIE = 4
 
 
 def _tasa(parte, total):
     return round(100 * parte / total, 1) if total else None
 
 
-def diagnostico(visitantes, busquedas, sin_resultados, vistas, clics, registros_iniciados, cuentas):
+def diagnostico(visitantes, busquedas, sin_resultados, vistas, clics, registros_iniciados, cuentas,
+                buscaron=None):
     """La lectura del embudo en una frase, con las reglas del plan de 21 días.
 
     Es orientativa: con poco tráfico ninguna tasa significa nada, y eso es lo
@@ -41,7 +43,9 @@ def diagnostico(visitantes, busquedas, sin_resultados, vistas, clics, registros_
     if busquedas >= 10 and sin_resultados / busquedas >= 0.3:
         return ('A', 'Muchas búsquedas terminan sin resultados. Prioridad: captar perfiles en las '
                      'especialidades y comunas de la tabla "Búsquedas sin resultados".')
-    if busquedas >= 10 and vistas / busquedas < 0.3:
+    # Fichas abiertas va en personas: se compara con PERSONAS que buscaron, no
+    # con veces (quien afina la búsqueda tres veces no son tres personas).
+    if busquedas >= 10 and vistas / (buscaron or busquedas) < 0.3:
         return ('B', 'Hay resultados, pero pocos abren una ficha. Revisar las tarjetas del listado y el orden.')
     if vistas >= 20 and clics / vistas < 0.05:  # clics desde la ficha: los de la tarjeta no la abren
         return ('C', 'Abren fichas, pero casi nadie escribe por WhatsApp. Revisar la información de las fichas y la confianza.')
@@ -94,6 +98,7 @@ def metricas(request):
             f'visitas_landing{sufijo}': personas(
                 periodo & Q(event_type=LeadEvent.PAGE_VIEW, source_page='profesionales')),
             f'busquedas{sufijo}': Count('id', filter=periodo & busqueda),
+            f'buscaron{sufijo}': personas(periodo & busqueda),
             f'sin_resultados{sufijo}': Count('id', filter=periodo & busqueda & Q(results_count=0)),
             f'registros_iniciados{sufijo}': personas(periodo & Q(event_type=LeadEvent.SIGNUP_STARTED)),
             f'cuentas{sufijo}': Count('id', filter=periodo & Q(event_type=LeadEvent.SIGNUP_DONE)),
@@ -109,9 +114,17 @@ def metricas(request):
                                     'provider__commune__name')).values())
     f = sumar(fichas, 'visitas', 'clics', 'clics_ficha', 'clics_tarjeta', 'visitas_antes', 'clics_antes')
     vistas, clics = f['visitas'], f['clics']
-    clics_otros = clics - f['clics_ficha'] - f['clics_tarjeta']
+    f.update(sumar(fichas, 'clics_otros'))
+    clics_otros = f['clics_otros']
     perfiles_top = sorted((x for x in fichas if x['visitas'] or x['clics']),
                           key=lambda x: (x['clics'], x['visitas']), reverse=True)[:10]
+
+    # 16-12-2026 — Una persona no le escribe a 4 fichas distintas el mismo día;
+    # un robot que recorre todos los botones del listado, sí. Una consulta.
+    en_serie = (eventos.filter(event_type=LeadEvent.WHATSAPP_CLICK).exclude(visitor='')
+                .values('visitor').annotate(fichas=Count('provider', distinct=True))
+                .filter(fichas__gte=FICHAS_EN_SERIE).aggregate(personas=Count('visitor'), clics=Sum('fichas')))
+    en_serie = {k: v or 0 for k, v in en_serie.items()}
 
     busquedas, sin_resultados = t['busquedas'], t['sin_resultados']
     registros_iniciados, cuentas, publicados = t['registros_iniciados'], t['cuentas'], t['publicados']
@@ -192,9 +205,14 @@ def metricas(request):
               que='Personas por día que abrieron cada ficha. Cinco recargas de la misma persona cuentan una.'),
         _fila('Clics en WhatsApp', clics, antes=f['clics_antes'],
               que='Personas por día que tocaron el botón de WhatsApp de una ficha. Es intención de contacto, '
-                  'no una conversación ni un trabajo hecho.',
+                  'no una conversación ni un trabajo hecho. Quien toca en dos lugares cuenta en los dos, '
+                  'así que el desglose puede sumar más que el total.',
               extra=f"{f['clics_ficha']} desde la ficha · {f['clics_tarjeta']} desde la tarjeta del listado"
                     + (f' · {clics_otros} con el link directo' if clics_otros else '')),
+        _fila('WhatsApp en serie', en_serie['personas'],
+              que=f'Personas que tocaron WhatsApp en {FICHAS_EN_SERIE} fichas o más el mismo día '
+                  f"({en_serie['clics']} clics). Una persona rara vez lo hace; un robot que recorre el "
+                  'listado, sí. Si sube, los clics de arriba están inflados.'),
         _fila('Escriben desde la ficha', f'{tasa_clic}%' if tasa_clic is not None else '—',
               que='De cada 100 personas que abren una ficha, cuántas tocan WhatsApp ahí mismo. '
                   'Los clics desde la tarjeta del listado no pasan por la ficha y no entran aquí.'),
@@ -234,6 +252,7 @@ def metricas(request):
         'tasa_sin_resultados': _tasa(sin_resultados, busquedas),
         'vistas': vistas, 'clics': clics, 'tasa_clic': tasa_clic,
         'clics_ficha': f['clics_ficha'], 'clics_tarjeta': f['clics_tarjeta'], 'clics_otros': clics_otros,
+        'en_serie': en_serie,
         'visitas_portada': t['visitas_portada'], 'visitas_landing': t['visitas_landing'],
         'visitantes': visitantes,
         'registros_iniciados': registros_iniciados, 'cuentas': cuentas, 'publicados': publicados,
@@ -243,7 +262,7 @@ def metricas(request):
         'serie_dias': serie_dias, 'oferta': oferta, 'grupos': grupos, 'incompletos': incompletos,
         'mercado': mercado,
         'diagnostico': diagnostico(visitantes, busquedas, sin_resultados, vistas, f['clics_ficha'],
-                                   registros_iniciados, cuentas),
+                                   registros_iniciados, cuentas, buscaron=t['buscaron']),
         'page_title': 'Métricas | ServiPlace', 'robots': 'noindex',
     }
     return render(request, 'core/metricas.html', contexto)

@@ -192,6 +192,52 @@ class LosClicsDicenDeDondeVienen(PanelBase):
         self.assertIn('1 desde la ficha · 1 desde la tarjeta del listado', r.content.decode())
 
 
+    def test_el_desglose_nunca_da_negativo(self):
+        """En vivo salió "-29 con el link directo" (16-12-2026): se restaba, y
+        quien toca en la ficha y en la tarjeta contaba en las dos."""
+        url = reverse('directory:whatsapp_redirect', args=[self.perfil.slug])
+        self.client.get(url + '?desde=ficha', **HUMANO)
+        self.client.get(url + '?desde=tarjeta', **HUMANO)
+        r = self.panel()
+        self.assertEqual((r.context['clics'], r.context['clics_ficha'], r.context['clics_tarjeta'],
+                          r.context['clics_otros']), (1, 1, 1, 0))
+        self.assertNotIn('con el link directo', r.content.decode())
+        self.client.get(url, **OTRO_HUMANO)  # link directo, sin ?desde
+        self.assertEqual(self.panel().context['clics_otros'], 1)
+
+
+class WhatsAppEnSerie(PanelBase):
+    """Una persona no le escribe a 4 fichas el mismo día; un robot que recorre el listado, sí."""
+
+    def _fichas(self, n):
+        return [Provider.objects.create(
+            owner=self.perfil.owner, business_name=f'Ficha {i}', contact_name='Ana', category=self.gasfiter,
+            commune=self.maipu, description='Descripción.', short_description='Corta.',
+            phone='+56 9 3333 4444', whatsapp_number='56933334444', is_active=True) for i in range(n)]
+
+    def test_cuatro_fichas_el_mismo_dia_es_en_serie(self):
+        for f in self._fichas(4):
+            self.client.get(reverse('directory:whatsapp_redirect', args=[f.slug]) + '?desde=tarjeta', **HUMANO)
+        self.client.get(reverse('directory:whatsapp_redirect', args=[self.perfil.slug]), **OTRO_HUMANO)
+        r = self.panel()
+        self.assertEqual(r.context['en_serie'], {'personas': 1, 'clics': 4})
+        self.assertEqual(self.fila(r, 'WhatsApp en serie')['valor'], 1)
+
+    def test_tres_fichas_no(self):
+        for f in self._fichas(3):
+            self.client.get(reverse('directory:whatsapp_redirect', args=[f.slug]) + '?desde=tarjeta', **HUMANO)
+        self.assertEqual(self.panel().context['en_serie'], {'personas': 0, 'clics': 0})
+
+
+class ElDiagnosticoCompara(PanelBase):
+
+    def test_fichas_abiertas_se_comparan_con_personas_que_buscaron(self):
+        from core.metricas import diagnostico
+        # 100 búsquedas de 40 personas, 20 fichas abiertas: 20/40 no es "pocos abren".
+        self.assertEqual(diagnostico(100, 100, 0, 20, 5, 0, 0)[0], 'B')
+        self.assertNotEqual(diagnostico(100, 100, 0, 20, 5, 0, 0, buscaron=40)[0], 'B')
+
+
 class SinUnaConsultaPorFila(PanelBase):
     """M4 (G-04)."""
 

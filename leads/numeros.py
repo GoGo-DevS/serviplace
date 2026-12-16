@@ -58,6 +58,10 @@ def por_ficha(desde, hasta, *, antes_desde=None, providers=None, campos=()):
         'clics': personas(ahora & Q(event_type=CLIC)),
         'clics_ficha': personas(ahora & Q(event_type=CLIC, source_page=DESDE_FICHA)),
         'clics_tarjeta': personas(ahora & Q(event_type=CLIC, source_page=DESDE_TARJETA)),
+        # Por su cuenta y no por resta: quien toca en la ficha y en la tarjeta
+        # cuenta en las dos, y la resta daba negativo (-29 en vivo, 16-12-2026).
+        'clics_otros': personas(ahora & Q(event_type=CLIC)
+                                & ~Q(source_page__in=(DESDE_FICHA, DESDE_TARJETA))),
     }
     if antes_desde is not None:
         antes = Q(created_at__lt=desde)

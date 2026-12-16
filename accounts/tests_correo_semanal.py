@@ -274,6 +274,17 @@ class CadaUnoLoSuyo(Base):
             self.assertNotIn(texto, de_ana_correo.body + de_ana_correo.alternatives[0][0])
 
 
+    def test_las_cuentas_del_equipo_no_reciben_el_correo(self):
+        """La cuenta de ServiPlace tiene las fichas de los clientes de GoGoDevS (16-12-2026)."""
+        equipo = User.objects.create_user('equipo', email='contacto@serviplace.cl', password=CLAVE, is_staff=True)
+        cliente = self.crear_ficha(equipo, 'Cliente GoGoDevS', 'Tamara')
+        self.visitar(cliente)
+        self.visitar(self.ficha)
+        self.a_la_semana_pasada()
+        correo_semanal.enviar_pendientes()
+        self.assertEqual([m.to for m in mail.outbox], [['juan@example.cl']])
+
+
 class SiElCorreoSeCae(Base):
     """C7."""
 

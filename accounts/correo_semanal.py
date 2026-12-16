@@ -184,9 +184,13 @@ class Plan:
 
 
 def fichas_con_dueno():
-    """Fichas públicas de cuentas activas con correo que no se dieron de baja, por dueño."""
+    """Fichas públicas de cuentas activas con correo que no se dieron de baja, por dueño.
+
+    Sin las cuentas del equipo: la de ServiPlace tiene las fichas de los clientes
+    de GoGoDevS, y un resumen de 14 fichas a contacto@ no le sirve a nadie.
+    """
     fichas = (Provider.objects.publicos()
-              .filter(owner__isnull=False, owner__is_active=True)
+              .filter(owner__isnull=False, owner__is_active=True, owner__is_staff=False)
               .exclude(owner__email='')
               .exclude(owner__profile__correo_semanal=False)
               .select_related('owner', 'category', 'commune')
