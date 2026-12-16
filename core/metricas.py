@@ -20,6 +20,7 @@ from django.utils import timezone
 from accounts.models import UserProfile
 from directory.models import Category, Commune, Provider
 from leads.models import LeadEvent
+from leads.numeros import personas, por_ficha, sumar
 
 PERIODOS = (7, 30, 90)
 
@@ -42,11 +43,28 @@ def diagnostico(visitantes, busquedas, sin_resultados, vistas, clics, registros_
                      'especialidades y comunas de la tabla "Búsquedas sin resultados".')
     if busquedas >= 10 and vistas / busquedas < 0.3:
         return ('B', 'Hay resultados, pero pocos abren una ficha. Revisar las tarjetas del listado y el orden.')
-    if vistas >= 20 and clics / vistas < 0.05:
+    if vistas >= 20 and clics / vistas < 0.05:  # clics desde la ficha: los de la tarjeta no la abren
         return ('C', 'Abren fichas, pero casi nadie escribe por WhatsApp. Revisar la información de las fichas y la confianza.')
     if registros_iniciados >= 10 and cuentas / registros_iniciados < 0.3:
-        return ('D', 'Muchos empiezan el registro y pocos lo terminan. Revisar el formulario y la explicación de beneficios.')
+        return ('D', 'Muchos abren el registro y pocos crean la cuenta. Revisar el formulario y la explicación de beneficios.')
     return ('—', 'Sin una alerta clara en este período. Seguir midiendo y comparar con el período anterior.')
+
+
+def _fila(nombre, valor, que, *, antes=None, base=None, extra=''):
+    """Un número del panel con su explicación (M3) y, si hay, el del período anterior.
+
+    `base` es el número que se compara cuando `valor` se muestra como texto
+    (por ejemplo "40 (10%)").
+    """
+    fila = {'nombre': nombre, 'valor': valor, 'que': que, 'extra': extra}
+    if antes is not None:
+        fila['antes'] = antes
+        fila['cambio'] = (valor if base is None else base) - antes
+    return fila
+
+
+def _con_tasa(valor, tasa):
+    return f'{valor} ({tasa}%)' if tasa is not None else valor
 
 
 @login_required
@@ -59,20 +77,48 @@ def metricas(request):
         dias = 30
     if dias not in PERIODOS:
         dias = 30
-    desde = timezone.now() - timedelta(days=dias)
+    ahora = timezone.now()
+    desde = ahora - timedelta(days=dias)
+    antes_desde = desde - timedelta(days=dias)
     eventos = LeadEvent.objects.filter(created_at__gte=desde)
+    # 16-12-2026 — `{consulta}` no es una persona: es el molde del buscador que
+    # declaramos a Google y algún rastreador lo pide tal cual. Las filas viejas
+    # se descartan aquí; las nuevas ya no se guardan (leads/registro.py).
+    busqueda = Q(event_type=LeadEvent.SEARCH) & ~Q(query__contains='{') & ~Q(query__contains='}')
 
-    conteo = dict(eventos.values_list('event_type').annotate(n=Count('id')))
-    busquedas = conteo.get(LeadEvent.SEARCH, 0)
-    sin_resultados = eventos.filter(event_type=LeadEvent.SEARCH, results_count=0).count()
-    vistas = conteo.get(LeadEvent.DETAIL_VIEW, 0)
-    clics = conteo.get(LeadEvent.WHATSAPP_CLICK, 0)
-    visitas_portada = eventos.filter(event_type=LeadEvent.PAGE_VIEW, source_page='home').count()
-    visitas_landing = eventos.filter(event_type=LeadEvent.PAGE_VIEW, source_page='profesionales').count()
-    registros_iniciados = conteo.get(LeadEvent.SIGNUP_STARTED, 0)
-    cuentas = conteo.get(LeadEvent.SIGNUP_DONE, 0)
-    publicados = conteo.get(LeadEvent.PROFILE_PUBLISHED, 0)
-    visitantes = eventos.exclude(visitor='').values('visitor').distinct().count()
+    # El período y el anterior en UNA consulta: los mismos cálculos para los dos.
+    def _totales(periodo, sufijo):
+        return {
+            f'visitantes{sufijo}': Count('visitor', distinct=True, filter=periodo & ~Q(visitor='')),
+            f'visitas_portada{sufijo}': personas(periodo & Q(event_type=LeadEvent.PAGE_VIEW, source_page='home')),
+            f'visitas_landing{sufijo}': personas(
+                periodo & Q(event_type=LeadEvent.PAGE_VIEW, source_page='profesionales')),
+            f'busquedas{sufijo}': Count('id', filter=periodo & busqueda),
+            f'sin_resultados{sufijo}': Count('id', filter=periodo & busqueda & Q(results_count=0)),
+            f'registros_iniciados{sufijo}': personas(periodo & Q(event_type=LeadEvent.SIGNUP_STARTED)),
+            f'cuentas{sufijo}': Count('id', filter=periodo & Q(event_type=LeadEvent.SIGNUP_DONE)),
+            f'publicados{sufijo}': Count('id', filter=periodo & Q(event_type=LeadEvent.PROFILE_PUBLISHED)),
+        }
+    t = LeadEvent.objects.filter(created_at__gte=antes_desde).aggregate(
+        **_totales(Q(created_at__gte=desde), ''), **_totales(Q(created_at__lt=desde), '_antes'))
+
+    # Fichas y WhatsApp: personas por día de CADA ficha, con la misma función
+    # que el panel del profesional y el correo semanal (leads/numeros.py).
+    fichas = list(por_ficha(desde, ahora, antes_desde=antes_desde,
+                            campos=('provider__business_name', 'provider__slug',
+                                    'provider__commune__name')).values())
+    f = sumar(fichas, 'visitas', 'clics', 'clics_ficha', 'clics_tarjeta', 'visitas_antes', 'clics_antes')
+    vistas, clics = f['visitas'], f['clics']
+    clics_otros = clics - f['clics_ficha'] - f['clics_tarjeta']
+    perfiles_top = sorted((x for x in fichas if x['visitas'] or x['clics']),
+                          key=lambda x: (x['clics'], x['visitas']), reverse=True)[:10]
+
+    busquedas, sin_resultados = t['busquedas'], t['sin_resultados']
+    registros_iniciados, cuentas, publicados = t['registros_iniciados'], t['cuentas'], t['publicados']
+    visitantes = t['visitantes']
+    tasa_clic = _tasa(f['clics_ficha'], vistas)
+    tasa_registro = _tasa(cuentas, registros_iniciados)
+    tasa_publicacion = _tasa(publicados, cuentas)
 
     nombres_cat = dict(Category.objects.values_list('slug', 'name'))
     nombres_com = dict(Commune.objects.values_list('slug', 'name'))
@@ -84,26 +130,24 @@ def metricas(request):
         return filas
 
     sin_resultado_top = _etiquetar(list(
-        eventos.filter(event_type=LeadEvent.SEARCH, results_count=0)
+        eventos.filter(busqueda, results_count=0)
         .values('category_slug', 'commune_slug', 'query').annotate(n=Count('id')).order_by('-n')[:12]
     ))
     buscado_top = _etiquetar(list(
-        eventos.filter(event_type=LeadEvent.SEARCH).exclude(category_slug='')
+        eventos.filter(busqueda).exclude(category_slug='')
         .values('category_slug').annotate(n=Count('id')).order_by('-n')[:8]
     ))
-    perfiles_top = list(
-        eventos.filter(event_type__in=[LeadEvent.DETAIL_VIEW, LeadEvent.WHATSAPP_CLICK], provider__isnull=False)
-        .values('provider__business_name', 'provider__slug', 'provider__commune__name')
-        .annotate(vistas=Count('id', filter=Q(event_type=LeadEvent.DETAIL_VIEW)),
-                  clics=Count('id', filter=Q(event_type=LeadEvent.WHATSAPP_CLICK)))
-        .order_by('-clics', '-vistas')[:10]
-    )
 
-    serie = {}
-    for fila in (eventos.annotate(dia=TruncDate('created_at')).values('dia', 'event_type')
-                 .annotate(n=Count('id')).order_by('-dia')):
-        serie.setdefault(fila['dia'], {})[fila['event_type']] = fila['n']
-    serie_dias = [{'dia': dia, **valores} for dia, valores in sorted(serie.items(), reverse=True)][:31]
+    serie_dias = list(
+        eventos.annotate(dia=TruncDate('created_at')).values('dia').annotate(
+            visitantes=Count('visitor', distinct=True, filter=~Q(visitor='')),
+            busquedas=Count('id', filter=busqueda),
+            fichas=personas(Q(event_type=LeadEvent.DETAIL_VIEW), por_ficha=True),
+            whatsapp=personas(Q(event_type=LeadEvent.WHATSAPP_CLICK), por_ficha=True),
+            cuentas=Count('id', filter=Q(event_type=LeadEvent.SIGNUP_DONE)),
+            publicados=Count('id', filter=Q(event_type=LeadEvent.PROFILE_PUBLISHED)),
+        ).order_by('-dia')[:31]
+    )
 
     activos = Provider.objects.filter(is_active=True)
     oferta = activos.aggregate(
@@ -132,20 +176,74 @@ def metricas(request):
                   .values('como_supo').annotate(n=Count('id')).order_by('-n'))
     ]
 
+    demanda = [
+        _fila('Visitantes', visitantes, antes=t['visitantes_antes'],
+              que='Personas distintas de cada día, sumadas. Quien vuelve otro día cuenta otra vez; '
+                  'quien recarga, no. Sin bots ni el equipo.'),
+        _fila('Visitas a la portada', t['visitas_portada'], antes=t['visitas_portada_antes'],
+              que='Personas por día que abrieron la página de inicio.'),
+        _fila('Búsquedas', busquedas, antes=t['busquedas_antes'],
+              que='Veces que alguien filtró por rubro, comuna o texto. Si la misma persona busca dos veces, son dos.'),
+        _fila('Sin resultados', _con_tasa(sin_resultados, _tasa(sin_resultados, busquedas)),
+              que='Búsquedas que no mostraron ningún perfil: gente que buscó algo que no tenemos.'),
+    ]
+    conexion = [
+        _fila('Fichas abiertas', vistas, antes=f['visitas_antes'],
+              que='Personas por día que abrieron cada ficha. Cinco recargas de la misma persona cuentan una.'),
+        _fila('Clics en WhatsApp', clics, antes=f['clics_antes'],
+              que='Personas por día que tocaron el botón de WhatsApp de una ficha. Es intención de contacto, '
+                  'no una conversación ni un trabajo hecho.',
+              extra=f"{f['clics_ficha']} desde la ficha · {f['clics_tarjeta']} desde la tarjeta del listado"
+                    + (f' · {clics_otros} con el link directo' if clics_otros else '')),
+        _fila('Escriben desde la ficha', f'{tasa_clic}%' if tasa_clic is not None else '—',
+              que='De cada 100 personas que abren una ficha, cuántas tocan WhatsApp ahí mismo. '
+                  'Los clics desde la tarjeta del listado no pasan por la ficha y no entran aquí.'),
+    ]
+    captacion = [
+        _fila('Visitas a /profesionales/', t['visitas_landing'], antes=t['visitas_landing_antes'],
+              que='Personas por día en la página que invita a publicar gratis.'),
+        _fila('Abrieron el registro', registros_iniciados, antes=t['registros_iniciados_antes'],
+              que='Personas por día que abrieron /cuenta/registro/. Abrirlo no es empezar a llenarlo.'),
+        _fila('Cuentas creadas', _con_tasa(cuentas, tasa_registro), base=cuentas, antes=t['cuentas_antes'],
+              que='Cuentas nuevas. El % es sobre las personas que abrieron el registro.'),
+        _fila('Perfiles publicados', _con_tasa(publicados, tasa_publicacion), base=publicados,
+              antes=t['publicados_antes'],
+              que='Fichas publicadas, por cuentas nuevas o antiguas. El % es sobre las cuentas creadas.'),
+    ]
+    oferta_filas = [
+        _fila('Perfiles activos', oferta['total'],
+              que='Fichas activas en la base, se vean o no en el sitio.'),
+        _fila('Con dueño', oferta['autoservicio'],
+              que='Las creó o las reclamó el propio profesional. Son las que se ven en el sitio.'),
+        _fila('Importados de fuentes públicas', oferta['importados'],
+              que='Cargados de Google Maps antes del 18-10. No se muestran: esperan que su dueño los reclame.'),
+        _fila('Con dueño e incompletos', incompletos,
+              que='Les falta cómo atienden, una descripción de más de 60 letras o su título (si no es un oficio).'),
+    ]
+
     contexto = {
         'dias': dias, 'periodos': PERIODOS,
+        'bloques': [
+            {'titulo': 'Oferta', 'cuando': 'hoy', 'filas': oferta_filas,
+             'nota': ' · '.join(f"{g['nombre']}: {g['n']}" for g in grupos)},
+            {'titulo': 'Demanda', 'cuando': f'{dias} días', 'filas': demanda},
+            {'titulo': 'Conexión', 'cuando': f'{dias} días', 'filas': conexion},
+            {'titulo': 'Captación', 'cuando': f'{dias} días', 'filas': captacion},
+        ],
         'busquedas': busquedas, 'sin_resultados': sin_resultados,
         'tasa_sin_resultados': _tasa(sin_resultados, busquedas),
-        'vistas': vistas, 'clics': clics, 'tasa_clic': _tasa(clics, vistas),
-        'visitas_portada': visitas_portada, 'visitas_landing': visitas_landing,
+        'vistas': vistas, 'clics': clics, 'tasa_clic': tasa_clic,
+        'clics_ficha': f['clics_ficha'], 'clics_tarjeta': f['clics_tarjeta'], 'clics_otros': clics_otros,
+        'visitas_portada': t['visitas_portada'], 'visitas_landing': t['visitas_landing'],
         'visitantes': visitantes,
         'registros_iniciados': registros_iniciados, 'cuentas': cuentas, 'publicados': publicados,
-        'tasa_registro': _tasa(cuentas, registros_iniciados), 'tasa_publicacion': _tasa(publicados, cuentas),
+        'tasa_registro': tasa_registro, 'tasa_publicacion': tasa_publicacion,
         'usuarios_nuevos': usuarios_nuevos, 'como_supo': como_supo,
         'sin_resultado_top': sin_resultado_top, 'buscado_top': buscado_top, 'perfiles_top': perfiles_top,
         'serie_dias': serie_dias, 'oferta': oferta, 'grupos': grupos, 'incompletos': incompletos,
         'mercado': mercado,
-        'diagnostico': diagnostico(visitantes, busquedas, sin_resultados, vistas, clics, registros_iniciados, cuentas),
+        'diagnostico': diagnostico(visitantes, busquedas, sin_resultados, vistas, f['clics_ficha'],
+                                   registros_iniciados, cuentas),
         'page_title': 'Métricas | ServiPlace', 'robots': 'noindex',
     }
     return render(request, 'core/metricas.html', contexto)

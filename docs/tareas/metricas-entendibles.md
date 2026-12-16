@@ -1,7 +1,29 @@
 # Tarea: que /cuenta/metricas/ se entienda sola
 
-**Estado:** PENDIENTE. Diego, 16-12-2026, con la captura del panel: "no
-entiendo estas métricas. tb queda como tarea".
+**Estado:** HECHA el 16-12-2026 (rama `feat/metricas-y-correo-1612`). Diego,
+16-12-2026, con la captura del panel: "no entiendo estas métricas. tb queda
+como tarea", y el mismo día: "has la tarea ahora nomas".
+
+## Lo que quedó (16-12-2026)
+
+- Un solo conteo para todo: `leads/numeros.py`. Visitas y clics en
+  **personas por día** de cada ficha (el hash `visitor` cambia a medianoche:
+  hashes distintos = personas distintas de cada día). El panel del equipo, el
+  cuadro "Tu semana" del profesional y el correo semanal usan esa función.
+- Cada número del panel trae debajo qué cuenta; la conclusión ("Qué hacer
+  esta semana") va arriba; cada número trae ▲ ▼ contra el período anterior
+  (los dos períodos salen en la misma consulta).
+- "Registros iniciados" pasó a "Abrieron el registro", contado en personas.
+- `{consulta}` ya no se guarda y las filas viejas se descartan al contar.
+- El equipo navegando y el dueño mirando su ficha o probando su botón de
+  WhatsApp ya no suman (ni al panel ni al contador de su ficha). Es desde
+  ahora: las filas viejas no dicen quién era.
+- Lo de los clics inflados (punto 4): los clics de la **tarjeta del listado**
+  van directo a WhatsApp sin abrir la ficha, y la tasa los dividía por las
+  fichas abiertas. Ahora el panel separa "desde la ficha / desde la tarjeta /
+  link directo" y la tasa usa solo los de la ficha.
+- Pruebas: `leads/tests_metricas_entendibles.py` (M1-M4 y lo de arriba). El
+  panel bajó de 19 a 15 consultas fijas.
 
 ## El problema
 

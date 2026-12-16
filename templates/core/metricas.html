@@ -21,56 +21,37 @@
 <section class="container py-4">
   <div class="metricas-diagnostico">
     <span class="metricas-caso">Caso {{ diagnostico.0 }}</span>
-    <p class="mb-0">{{ diagnostico.1 }}</p>
+    <div>
+      <h2 class="h6 mb-1">Qué hacer esta semana</h2>
+      <p class="mb-0">{{ diagnostico.1 }}</p>
+    </div>
   </div>
 
+  <p class="metricas-nota mb-3">Debajo de cada número dice qué cuenta. <b>▲ ▼</b> es la diferencia con los {{ dias }} días anteriores.</p>
+
   <div class="metricas-bloques">
+    {% for bloque in bloques %}
     <article class="metricas-bloque">
-      <h2>Oferta <small>hoy</small></h2>
+      <h2>{{ bloque.titulo }} <small>{{ bloque.cuando }}</small></h2>
       <dl>
-        <div><dt>Perfiles activos</dt><dd>{{ oferta.total }}</dd></div>
-        <div><dt>Publicados por su dueño</dt><dd>{{ oferta.autoservicio }}</dd></div>
-        <div><dt>Importados de fuentes públicas</dt><dd>{{ oferta.importados }}</dd></div>
-        <div><dt>Propios incompletos</dt><dd>{{ incompletos }}</dd></div>
+        {% for fila in bloque.filas %}
+        <div>
+          <dt>{{ fila.nombre }}</dt>
+          <dd>{{ fila.valor }}{% if fila.antes is not None %} <span class="metricas-cambio {% if fila.cambio > 0 %}sube{% elif fila.cambio < 0 %}baja{% endif %}" title="Los {{ dias }} días anteriores: {{ fila.antes }}">{% if fila.cambio > 0 %}▲ {{ fila.cambio }}{% elif fila.cambio < 0 %}▼ {{ fila.cambio|stringformat:"d"|cut:"-" }}{% else %}= 0{% endif %}</span>{% endif %}</dd>
+          {% if fila.extra %}<dd class="metricas-extra">{{ fila.extra }}</dd>{% endif %}
+          <dd class="metricas-que">{{ fila.que }}</dd>
+        </div>
+        {% endfor %}
       </dl>
-      <p class="metricas-nota">{% for g in grupos %}{{ g.nombre }}: {{ g.n }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      {% if bloque.nota %}<p class="metricas-nota">{{ bloque.nota }}</p>{% endif %}
     </article>
-
-    <article class="metricas-bloque">
-      <h2>Demanda <small>{{ dias }} días</small></h2>
-      <dl>
-        <div><dt>Visitantes (únicos por día)</dt><dd>{{ visitantes }}</dd></div>
-        <div><dt>Visitas a la portada</dt><dd>{{ visitas_portada }}</dd></div>
-        <div><dt>Búsquedas</dt><dd>{{ busquedas }}</dd></div>
-        <div><dt>Sin resultados</dt><dd>{{ sin_resultados }}{% if tasa_sin_resultados is not None %} <span>({{ tasa_sin_resultados }}%)</span>{% endif %}</dd></div>
-      </dl>
-    </article>
-
-    <article class="metricas-bloque">
-      <h2>Conexión <small>{{ dias }} días</small></h2>
-      <dl>
-        <div><dt>Fichas abiertas</dt><dd>{{ vistas }}</dd></div>
-        <div><dt>Clics en WhatsApp</dt><dd>{{ clics }}</dd></div>
-        <div><dt>Clics por ficha abierta</dt><dd>{% if tasa_clic is not None %}{{ tasa_clic }}%{% else %}—{% endif %}</dd></div>
-      </dl>
-      <p class="metricas-nota">Un clic en WhatsApp es intención de contacto, no una conversación ni un trabajo hecho.</p>
-    </article>
-
-    <article class="metricas-bloque">
-      <h2>Captación <small>{{ dias }} días</small></h2>
-      <dl>
-        <div><dt>Visitas a /profesionales/</dt><dd>{{ visitas_landing }}</dd></div>
-        <div><dt>Registros iniciados</dt><dd>{{ registros_iniciados }}</dd></div>
-        <div><dt>Cuentas creadas</dt><dd>{{ cuentas }}{% if tasa_registro is not None %} <span>({{ tasa_registro }}%)</span>{% endif %}</dd></div>
-        <div><dt>Perfiles publicados</dt><dd>{{ publicados }}{% if tasa_publicacion is not None %} <span>({{ tasa_publicacion }}%)</span>{% endif %}</dd></div>
-      </dl>
-    </article>
+    {% endfor %}
   </div>
 
   <div class="metricas-tablas">
     <article class="metricas-tabla">
       <h2>Búsquedas sin resultados</h2>
-      <p class="metricas-nota">Dónde faltan perfiles. Es la lista de captación.</p>
+      <p class="metricas-nota">Dónde faltan perfiles: es la lista de captación. Cada fila cuenta veces, no personas.</p>
       {% if sin_resultado_top %}
       <div class="tabla-scroll"><table>
         <thead><tr><th>Especialidad</th><th>Comuna</th><th>Texto</th><th class="num">Veces</th></tr></thead>
@@ -81,10 +62,11 @@
 
     <article class="metricas-tabla">
       <h2>Perfiles con más interés</h2>
+      <p class="metricas-nota">Personas por día que abrieron la ficha y que tocaron su WhatsApp. Sin el dueño ni el equipo (desde el 16-12-2026).</p>
       {% if perfiles_top %}
       <div class="tabla-scroll"><table>
         <thead><tr><th>Perfil</th><th>Comuna</th><th class="num">Vistas</th><th class="num">Clics</th></tr></thead>
-        <tbody>{% for f in perfiles_top %}<tr><td><a href="{% url 'directory:provider_detail' f.provider__slug %}">{{ f.provider__business_name }}</a></td><td>{{ f.provider__commune__name }}</td><td class="num">{{ f.vistas }}</td><td class="num">{{ f.clics }}</td></tr>{% endfor %}</tbody>
+        <tbody>{% for f in perfiles_top %}<tr><td><a href="{% url 'directory:provider_detail' f.provider__slug %}">{{ f.provider__business_name }}</a></td><td>{{ f.provider__commune__name }}</td><td class="num">{{ f.visitas }}</td><td class="num">{{ f.clics }}</td></tr>{% endfor %}</tbody>
       </table></div>
       {% else %}<p class="metricas-vacio">Nadie ha abierto una ficha en el período.</p>{% endif %}
     </article>
@@ -122,14 +104,15 @@
 
   <article class="metricas-tabla mt-4">
     <h2>Día a día</h2>
+    <p class="metricas-nota">Visitantes, fichas y WhatsApp en personas por día, como arriba. Búsquedas, cuentas y publicados en veces.</p>
     {% if serie_dias %}
     <div class="tabla-scroll"><table>
-      <thead><tr><th>Día</th><th class="num">Visitas</th><th class="num">Búsquedas</th><th class="num">Fichas</th><th class="num">WhatsApp</th><th class="num">Registros</th><th class="num">Publicados</th></tr></thead>
+      <thead><tr><th>Día</th><th class="num">Visitantes</th><th class="num">Búsquedas</th><th class="num">Fichas</th><th class="num">WhatsApp</th><th class="num">Cuentas</th><th class="num">Publicados</th></tr></thead>
       <tbody>{% for d in serie_dias %}<tr>
         <td>{{ d.dia|date:"D d-m" }}</td>
-        <td class="num">{{ d.page_view|default:0 }}</td><td class="num">{{ d.search|default:0 }}</td>
-        <td class="num">{{ d.detail_view|default:0 }}</td><td class="num">{{ d.whatsapp_click|default:0 }}</td>
-        <td class="num">{{ d.signup_done|default:0 }}</td><td class="num">{{ d.profile_published|default:0 }}</td>
+        <td class="num">{{ d.visitantes }}</td><td class="num">{{ d.busquedas }}</td>
+        <td class="num">{{ d.fichas }}</td><td class="num">{{ d.whatsapp }}</td>
+        <td class="num">{{ d.cuentas }}</td><td class="num">{{ d.publicados }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% else %}<p class="metricas-vacio">Todavía no hay eventos en el período.</p>{% endif %}

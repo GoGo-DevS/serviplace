@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from leads.models import LeadEvent
-from leads.registro import es_bot, registrar, sanear_busqueda
+from leads.registro import es_bot, es_de_la_casa, registrar, sanear_busqueda
 
 from core import guias
 
@@ -342,8 +342,9 @@ def provider_detail(request, slug):
         slug=slug,
     )
     # Un bot (Google, la vista previa de WhatsApp) no es una visita: no suma
-    # al contador que ve el profesional en su panel ni al embudo.
-    if not es_bot(request):
+    # al contador que ve el profesional en su panel ni al embudo. El equipo y
+    # el dueño revisando su ficha tampoco (16-12-2026).
+    if not es_bot(request) and not es_de_la_casa(request, provider):
         Provider.objects.filter(pk=provider.pk).update(views_count=F('views_count') + 1)
         registrar(request, LeadEvent.DETAIL_VIEW, origen='provider_detail', provider=provider,
                   category_slug=provider.category.slug, commune_slug=provider.commune.slug,
@@ -458,7 +459,8 @@ def whatsapp_redirect(request, slug):
     if provider.por_correo:
         # Eligió que le escriban por correo: su número no se entrega ni por esta ruta.
         return redirect(provider.get_absolute_url())
-    if not es_bot(request):
+    # El dueño probando su propio botón no es un cliente (16-12-2026).
+    if not es_bot(request) and not es_de_la_casa(request, provider):
         Provider.objects.filter(pk=provider.pk).update(whatsapp_clicks_count=F('whatsapp_clicks_count') + 1)
         registrar(request, LeadEvent.WHATSAPP_CLICK, origen=request.GET.get('desde', 'provider_detail')[:40],
                   provider=provider, category_slug=provider.category.slug,

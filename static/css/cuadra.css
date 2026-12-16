@@ -210,7 +210,13 @@ a:hover { color: var(--sp-blue-dark); }
 .metricas-bloque h2, .metricas-tabla h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
 .metricas-bloque h2 small { font-family: var(--font-mono); font-size: .68rem; font-weight: 600; color: var(--sp-muted); letter-spacing: .05em; text-transform: uppercase; margin-left: .35rem; }
 .metricas-bloque dl { margin: 0; display: grid; gap: .45rem; }
-.metricas-bloque dl div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--sp-line-soft); padding-bottom: .35rem; }
+.metricas-bloque dl div { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; row-gap: .15rem; align-items: baseline; border-bottom: 1px solid var(--sp-line-soft); padding-bottom: .45rem; }
+.metricas-bloque dd.metricas-que, .metricas-bloque dd.metricas-extra { grid-column: 1 / -1; font-family: inherit; font-size: .78rem; line-height: 1.4; }
+.metricas-bloque dd.metricas-que { font-weight: 400; color: var(--sp-muted); }
+.metricas-bloque dd.metricas-extra { font-weight: 500; color: var(--sp-slate); }
+.metricas-cambio { font-size: .72rem; margin-left: .3rem; color: var(--sp-muted); white-space: nowrap; }
+.metricas-cambio.sube { color: #047857; }
+.metricas-cambio.baja { color: #b91c1c; }
 .metricas-bloque dt { font-weight: 400; color: var(--sp-slate); font-size: .9rem; }
 .metricas-bloque dd { margin: 0; font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .metricas-bloque dd span { color: var(--sp-muted); font-weight: 500; }

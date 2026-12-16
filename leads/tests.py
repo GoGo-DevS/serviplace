@@ -144,7 +144,9 @@ class PanelDeMetricas(Base):
         self.client.force_login(staff)
         self.client.get(reverse('core:metricas'))
         # 19 desde el 25-11-2026: +1 consulta agregada fija ("Cómo supieron de ServiPlace").
-        with self.assertNumQueries(19) as pocos:
+        # 15 desde el 16-12-2026: los totales del período y del anterior salen en una
+        # sola consulta, y las fichas con sus vistas y clics en otra (leads/numeros.py).
+        with self.assertNumQueries(15) as pocos:
             self.client.get(reverse('core:metricas'))
         # Leído YA: cada petición siguiente limpia el registro de consultas.
         base = len(pocos.captured_queries)
