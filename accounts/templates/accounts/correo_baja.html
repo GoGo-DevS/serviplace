@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% comment %}16-12-2026 — Baja del resumen semanal con un clic, sin iniciar sesión (accounts/correo_semanal.py).{% endcomment %}
+{% block content %}
+<section class="container py-5" style="max-width:560px">
+  {% if hecho %}
+    <h1 class="h3 mb-3">Listo, ya no te llega el resumen semanal</h1>
+    <p>Tu ficha sigue publicada igual. Si algún día quieres volver a recibirlo, lo activas desde <a href="{% url 'accounts:dashboard' %}#tu-semana">tu panel</a>.</p>
+  {% else %}
+    <h1 class="h3 mb-3">Dejar de recibir el resumen semanal</h1>
+    <p>Cada lunes te mandamos cuántas personas vieron tu ficha y tocaron tu WhatsApp. Si no lo quieres, confirma aquí. Tu ficha sigue publicada igual.</p>
+    <form method="post">
+      <button type="submit" class="btn btn-primary">Sí, no quiero el correo</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

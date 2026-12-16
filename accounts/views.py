@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from core.antispam import excede_limite_ip, ip_cliente
@@ -23,7 +24,8 @@ from leads.registro import registrar
 
 from .cv import ACEPTA, CVIlegible, extraer_texto, proponer_perfil
 from .forms import LoginForm, ProviderForm, RegisterForm, formatear_telefono, MAX_FOTOS
-from .models import LoginAttempt, UserProfile
+from . import correo_semanal
+from .models import LoginAttempt, ResumenSemanal, UserProfile
 
 
 class LoginThrottledView(LoginView):
@@ -134,16 +136,78 @@ def dashboard(request):
     total_views = sum(p.views_count for p in my_providers)
     total_clicks = sum(p.whatsapp_clicks_count for p in my_providers)
     tiene_verificado = any(p.is_verified for p in my_providers)
+    # 16-12-2026 — Los mismos números que su correo del lunes (accounts/correo_semanal.py).
+    tu_semana = correo_semanal.numeros_de(list(my_providers)) if my_providers else None
 
     return render(request, 'accounts/dashboard.html', {
         'my_providers': my_providers,
         'profile': profile,
+        'tu_semana': tu_semana,
         'claims': claims,
         'total_views': total_views,
         'total_clicks': total_clicks,
         'tiene_verificado': tiene_verificado,
         'page_title': 'Mi cuenta | ServiPlace',
         'robots': 'noindex',
+    })
+
+
+# ---- Correo semanal (16-12-2026; ver accounts/correo_semanal.py) ---------
+
+@login_required
+@require_POST
+def correo_preferencia(request):
+    """Desde su panel: recibir o no el resumen de los lunes."""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    profile.correo_semanal = request.POST.get('recibir') == '1'
+    profile.save(update_fields=['correo_semanal'])
+    messages.success(request, 'Listo: cada lunes te llega el resumen de tu semana.' if profile.correo_semanal
+                     else 'Listo: ya no te llega el resumen por correo.')
+    return redirect(reverse('accounts:dashboard') + '#tu-semana')
+
+
+@csrf_exempt  # Gmail y Yahoo dan de baja con un POST sin cookie (RFC 8058): la llave es el link firmado
+@never_cache
+def correo_baja(request, token):
+    """Baja con un clic, sin iniciar sesión (C3). Abrir el link no da de baja:
+    lo hace el botón, para que un antivirus que revisa los links no la dispare."""
+    pk = correo_semanal.usuario_de_token(token)
+    if pk is None:
+        raise Http404
+    user = get_object_or_404(get_user_model(), pk=pk)
+    hecho = request.method == 'POST'
+    if hecho:
+        UserProfile.objects.update_or_create(user=user, defaults={'correo_semanal': False})
+    return render(request, 'accounts/correo_baja.html', {
+        'hecho': hecho, 'page_title': 'Resumen semanal | ServiPlace', 'robots': 'noindex',
+    })
+
+
+@login_required
+def correo_semanal_ensayo(request):
+    """El ensayo del correo del lunes: a quién le llegaría, con qué números y
+    por qué no a los demás, sin mandar nada. Con ?usuario=<id>, el correo tal
+    cual lo recibiría esa persona. Solo el equipo."""
+    if not request.user.is_staff:
+        raise Http404
+    lunes, planes = correo_semanal.armar()
+    usuario = request.GET.get('usuario')
+    if usuario:
+        plan = next((p for p in planes if str(p.user.pk) == usuario), None)
+        if plan is None:
+            raise Http404
+        plan.tipo = plan.tipo or ResumenSemanal.SEMANAL  # la vista previa, aunque esta semana no le toque
+        respuesta = render(request, 'accounts/correo/semanal.html', correo_semanal.contexto(plan, lunes))
+        respuesta['X-Robots-Tag'] = 'noindex'
+        return respuesta
+    planes.sort(key=lambda p: (not p.por_enviar, not p.tipo, -(p.visitas + p.clics), p.user.pk))
+    return render(request, 'accounts/correo_semanal.html', {
+        'planes': [{'plan': p, 'asunto': correo_semanal.asunto(p) if p.tipo else ''} for p in planes],
+        'semana': correo_semanal.texto_semana(lunes),
+        'por_enviar': sum(1 for p in planes if p.por_enviar),
+        'listo': correo_semanal.correo_listo(), 'prendido': settings.CORREO_SEMANAL,
+        'con_servidor': bool(settings.EMAIL_HOST), 'remitente': settings.DEFAULT_FROM_EMAIL,
+        'page_title': 'Correo semanal | ServiPlace', 'robots': 'noindex',
     })
 
 

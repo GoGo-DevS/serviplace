@@ -1,0 +1,29 @@
+{% autoescape off %}{{ saludo }}, cómo estás.
+{% if mensual %}
+Este último mes {% if varias %}tus fichas no tuvieron{% else %}{{ plan.fichas.0.business_name }} no tuvo{% endif %} visitas en ServiPlace. Hay una cosa que ayuda a que te encuentren:
+
+{{ plan.accion.texto }}
+{{ plan.accion.url }}
+{% else %}
+{% if varias %}Así les fue a tus fichas{% else %}Así le fue a {{ plan.fichas.0.business_name }}{% endif %} en ServiPlace la semana {{ semana }}:
+
+Visitas a {% if varias %}tus fichas{% else %}tu ficha{% endif %}: {{ plan.visitas }} (la semana anterior: {{ plan.visitas_antes }})
+Clics a tu WhatsApp: {{ plan.clics }} (la semana anterior: {{ plan.clics_antes }})
+{% if varias %}{% for d in plan.detalle %}
+- {{ d.ficha.business_name }}: {{ d.visitas }} visita{{ d.visitas|pluralize }} y {{ d.clics }} clic{{ d.clics|pluralize }}{% endfor %}
+{% endif %}
+Contamos personas: si alguien abre una ficha cinco veces el mismo día, cuenta una. Las visitas son anónimas: no sabemos quién fue.
+
+Para que te encuentren más:
+{{ plan.accion.texto }}
+{{ plan.accion.url }}
+{% endif %}
+Tus números de cada semana también están en tu panel:
+{{ url_panel }}
+
+Gracias por estar en ServiPlace.
+Equipo ServiPlace
+
+Si no quieres recibir este correo, date de baja con un clic:
+{{ url_baja }}
+{% endautoescape %}

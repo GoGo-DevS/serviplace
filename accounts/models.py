@@ -1,7 +1,9 @@
 import uuid
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.utils import timezone
 
 User = get_user_model()
 
@@ -34,6 +36,9 @@ class UserProfile(models.Model):
     spam_flag = models.BooleanField(default=False, help_text='El registro disparó el filtro antispam.')
     spam_reasons = models.CharField(max_length=200, blank=True)
     created_ip = models.GenericIPAddressField(null=True, blank=True)
+    # 16-12-2026 — Correo "Tu semana en ServiPlace" (accounts/correo_semanal.py).
+    # Viene marcado; se baja con un clic desde el propio correo o desde el panel.
+    correo_semanal = models.BooleanField('recibe el resumen semanal por correo', default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -75,3 +80,48 @@ class LoginAttempt(models.Model):
 
     def __str__(self):
         return f'{self.ip} · {self.username or "?"} · {self.created_at:%d-%m %H:%M}'
+
+
+class ResumenSemanal(models.Model):
+    """Un correo "Tu semana en ServiPlace" (16-12-2026, accounts/correo_semanal.py).
+
+    Una fila por persona y semana (restricción única): aunque el disparador
+    corra varias veces el mismo lunes, sale un solo correo (C2). Igual que
+    HistoriaDiaria, `enviando_desde` se guarda ANTES de llamar al servicio de
+    correo: si gunicorn recicla el proceso a mitad del envío, el intento queda
+    contado y nadie lo repite mientras tanto. Pasado ENVIANDO_MAXIMO se da por
+    cortado y se puede reintentar, hasta MAX_INTENTOS (C7).
+    """
+    SEMANAL = 'semanal'
+    MENSUAL = 'mensual'
+    TIPOS = [
+        (SEMANAL, 'Sus números de la semana'),
+        (MENSUAL, 'Un mes en cero: una mejora para su ficha'),
+    ]
+    MAX_INTENTOS = 3
+    ENVIANDO_MAXIMO = timedelta(minutes=10)
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='resumenes_semanales')
+    semana = models.DateField(help_text='Lunes de la semana que se informa.')
+    tipo = models.CharField(max_length=10, choices=TIPOS, default=SEMANAL)
+    visitas = models.PositiveIntegerField(default=0)
+    clics = models.PositiveIntegerField(default=0)
+    intentos = models.PositiveSmallIntegerField(default=0)
+    error = models.TextField(blank=True)
+    enviando_desde = models.DateTimeField(null=True, blank=True)
+    enviado_en = models.DateTimeField(null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-semana', 'user_id')
+        constraints = [models.UniqueConstraint(fields=['user', 'semana'], name='un_resumen_por_semana')]
+        verbose_name = 'resumen semanal'
+        verbose_name_plural = 'resúmenes semanales'
+
+    def __str__(self):
+        return f'{self.user} · semana del {self.semana:%d-%m-%Y}'
+
+    def enviandose(self, ahora=None):
+        ahora = ahora or timezone.now()
+        return (self.enviado_en is None and self.enviando_desde is not None
+                and ahora - self.enviando_desde < self.ENVIANDO_MAXIMO)

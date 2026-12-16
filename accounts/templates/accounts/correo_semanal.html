@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% comment %}Solo staff (16-12-2026). El ensayo del correo del lunes: no manda nada. Ver accounts/correo_semanal.py.{% endcomment %}
+{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="container py-4">
+    <span class="eyebrow">Solo para el equipo</span>
+    <h1 class="h2 mt-2 mb-1">Correo semanal: ensayo</h1>
+    <p class="text-muted mb-0">A quién le llegaría el correo de la semana {{ semana }}, con qué números, y por qué no a los demás. Esta página no manda nada.</p>
+  </div>
+</section>
+
+<section class="container py-4">
+  <div class="metricas-diagnostico" data-correo-listo="{{ listo|yesno:'si,no' }}">
+    {% if listo %}
+      <p class="mb-0"><b>Prendido.</b> Sale solo cada lunes desde las 09:00 (si el sitio no tuvo visitas, martes o miércoles), de a 40 por pasada. Remitente: {{ remitente }}.</p>
+    {% else %}
+      <p class="mb-0"><b>Apagado: no sale ningún correo.</b>
+      {% if not con_servidor %}Falta el servicio de correo: EMAIL_HOST, EMAIL_HOST_USER y EMAIL_HOST_PASSWORD de Brevo en Render.{% endif %}
+      {% if not prendido %}Falta CORREO_SEMANAL=1 en Render, después de revisar este ensayo.{% endif %}</p>
+    {% endif %}
+  </div>
+
+  <p class="mb-3"><b>{{ por_enviar }}</b> por enviar esta semana. Toca un nombre para ver su correo tal cual.</p>
+
+  <div class="metricas-tabla">
+    <div class="tabla-scroll"><table>
+      <thead><tr><th>Cuenta</th><th>Fichas</th><th class="num">Visitas</th><th class="num">Clics</th><th>Correo</th><th>Acción que se le sugiere</th><th>Estado</th></tr></thead>
+      <tbody>{% for fila in planes %}{% with p=fila.plan %}<tr>
+        <td><a href="?usuario={{ p.user.pk }}" target="_blank" rel="noopener">{{ p.user.username }}</a><br><small class="text-muted">{{ p.user.email }}</small></td>
+        <td>{% for f in p.fichas %}{{ f.business_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+        <td class="num">{{ p.visitas }} <small class="text-muted">({{ p.visitas_antes }})</small></td>
+        <td class="num">{{ p.clics }} <small class="text-muted">({{ p.clics_antes }})</small></td>
+        <td>{% if p.tipo %}{{ fila.asunto }}{% else %}<span class="text-muted">No: {{ p.motivo }}</span>{% endif %}</td>
+        <td><small>{{ p.accion.texto }}</small></td>
+        <td><small>{{ p.estado }}</small></td>
+      </tr>{% endwith %}{% empty %}<tr><td colspan="7" class="text-muted">No hay cuentas con ficha pública y correo.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="metricas-nota">Entre paréntesis, la semana anterior. Visitas y clics en personas por día, igual que en Métricas.</p>
+  </div>
+</section>
+{% endblock %}

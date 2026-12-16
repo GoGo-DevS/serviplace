@@ -41,6 +41,42 @@
     </div>
   </div>
 
+  {% if tu_semana %}
+  {% comment %}16-12-2026 — Lo mismo que su correo del lunes (accounts/correo_semanal.py).{% endcomment %}
+  <div class="detail-block mb-4" id="tu-semana">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+      <h2 class="h5 mb-0">Tu semana</h2>
+      <span class="text-muted" style="font-size:.85rem">{{ tu_semana.semana }}</span>
+    </div>
+    <div class="row g-3 mb-2">
+      <div class="col-6">
+        <strong style="font-size:1.6rem" data-tu-semana="visitas">{{ tu_semana.visitas }}</strong>
+        <div style="font-size:.88rem">visita{{ tu_semana.visitas|pluralize }} a tu ficha</div>
+        <div class="text-muted" style="font-size:.8rem">La semana anterior: {{ tu_semana.visitas_antes }}</div>
+      </div>
+      <div class="col-6">
+        <strong style="font-size:1.6rem;color:var(--sp-green)" data-tu-semana="clics">{{ tu_semana.clics }}</strong>
+        <div style="font-size:.88rem">clic{{ tu_semana.clics|pluralize }} a tu WhatsApp</div>
+        <div class="text-muted" style="font-size:.8rem">La semana anterior: {{ tu_semana.clics_antes }}</div>
+      </div>
+    </div>
+    <p class="text-muted mb-2" style="font-size:.82rem">Contamos personas: si alguien abre una ficha cinco veces el mismo día, cuenta una. Las visitas son anónimas.</p>
+    {% if tu_semana.accion %}<p class="mb-2" style="font-size:.9rem"><b>Para que te encuentren más:</b> {{ tu_semana.accion.texto }} <a href="{{ tu_semana.accion.url }}"{% if 'wa.me' in tu_semana.accion.url %} target="_blank" rel="noopener"{% endif %}>{{ tu_semana.accion.boton }} →</a></p>{% endif %}
+    <form method="post" action="{% url 'accounts:correo_preferencia' %}" class="d-flex flex-wrap align-items-center gap-2" style="font-size:.85rem">
+      {% csrf_token %}
+      {% if profile.correo_semanal %}
+        <span>Cada lunes te llega este resumen a {{ user.email|default:"tu correo" }}.</span>
+        <input type="hidden" name="recibir" value="0">
+        <button type="submit" class="btn btn-link btn-sm p-0">No quiero el correo</button>
+      {% else %}
+        <span>No te llega el resumen por correo.</span>
+        <input type="hidden" name="recibir" value="1">
+        <button type="submit" class="btn btn-link btn-sm p-0">Quiero recibirlo cada lunes</button>
+      {% endif %}
+    </form>
+  </div>
+  {% endif %}
+
   {% if claims %}
   <div class="confidence-block">
     <h2 class="h5">Tus reclamos de perfil</h2>

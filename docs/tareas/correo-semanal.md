@@ -1,7 +1,39 @@
 # Tarea: correo semanal "tu semana en ServiPlace"
 
-**Estado:** PENDIENTE. Aprobada por Diego el 16-12-2026 ("dale, pero déjalo
-como tarea"). No se empieza hasta que esté lo de "Lo que pone Diego".
+**Estado:** CONSTRUIDA y APAGADA (16-12-2026, rama
+`feat/metricas-y-correo-1612`). Diego: "has la tarea ahora nomas, dale con
+todo". No sale ningún correo hasta que esté lo de "Lo que pone Diego" y él
+prenda `CORREO_SEMANAL=1` después de revisar el ensayo.
+
+## Lo que quedó (16-12-2026)
+
+- `accounts/correo_semanal.py`: arma, manda y dispara. Middleware
+  `CorreoSemanalMiddleware` (el sitio es su propio reloj): lunes desde las
+  09:00, o martes y miércoles hasta las 21:00 si el lunes no hubo visitas; de
+  a 40 correos por pasada, en otro hilo.
+- `ResumenSemanal` (fila única por persona y semana, con intento reservado
+  antes de llamar al servicio de correo, máximo 3 intentos) y
+  `UserProfile.correo_semanal` (migración aditiva `accounts/0005`).
+- Ensayo sin mandar ni escribir nada: `/cuenta/correo-semanal/` (solo
+  equipo; tocar un nombre muestra su correo tal cual) y
+  `python manage.py correo_semanal`.
+- Baja con un clic sin sesión: link firmado y cabeceras `List-Unsubscribe`
+  (Gmail muestra "Anular suscripción"). Abrir el link no da de baja: lo hace
+  el botón (un antivirus que revisa links no la dispara). También desde el
+  panel.
+- Cuadro "Tu semana" en `/cuenta/dashboard/`, con los mismos números.
+- Pruebas: `accounts/tests_correo_semanal.py` (C1-C7, ensayo, disparador,
+  acción sugerida, texto).
+
+## Para prenderlo (Render > serviplace > Environment)
+
+1. `EMAIL_HOST=smtp-relay.brevo.com`, `EMAIL_HOST_USER` y
+   `EMAIL_HOST_PASSWORD` (la clave SMTP de Brevo, no la de la cuenta).
+2. `DEFAULT_FROM_EMAIL=ServiPlace <hola@serviplace.cl>` o la dirección que
+   se autentique en Brevo (tiene que ser del dominio `serviplace.cl`).
+3. Abrir `/cuenta/correo-semanal/`, revisar a quién le llega y abrir dos o
+   tres correos de muestra.
+4. Con el OK de Diego: `CORREO_SEMANAL=1`. El lunes siguiente sale solo.
 
 ## Por qué
 

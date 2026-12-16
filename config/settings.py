@@ -124,6 +124,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'directory.middleware.HistoriaDelDiaMiddleware',
+    'accounts.correo_semanal.CorreoSemanalMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -307,6 +308,25 @@ IG_PUBLICAR_EN_HILO = os.environ.get('IG_PUBLICAR_EN_HILO', '1').strip() != '0'
 # Apagada en las pruebas: ahí se prende a propósito, con Instagram falso.
 IG_HISTORIA_DEL_DIA_SOLA = (os.environ.get('IG_HISTORIA_DEL_DIA_SOLA', '1').strip() != '0'
                             and sys.argv[1:2] != ['test'])
+# Correo (16-12-2026): el resumen semanal de cada profesional
+# (accounts/correo_semanal.py). Servicio SMTP de Brevo: host smtp-relay.brevo.com,
+# puerto 587, usuario y clave SMTP que da Brevo. Usuario y clave los pega Diego
+# en Render > Environment; nunca en el repo. Sin EMAIL_HOST, los correos se
+# escriben en la consola y no sale ninguno.
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '').strip()
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '').strip()
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 20
+EMAIL_BACKEND = ('django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
+                 else 'django.core.mail.backends.console.EmailBackend')
+# El remitente tiene que ser del dominio autenticado en Brevo (serviplace.cl).
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'ServiPlace <hola@serviplace.cl>').strip()
+# "1" = sale solo cada lunes desde las 09:00. Apagado por defecto: se prende
+# después de revisar el ensayo en /cuenta/correo-semanal/ y con el OK de Diego.
+CORREO_SEMANAL = (os.environ.get('CORREO_SEMANAL', '0').strip() == '1'
+                  and sys.argv[1:2] != ['test'])
 GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
 GOOGLE_MAPS_REGION = 'CL'
 
