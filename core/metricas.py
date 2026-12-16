@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.http import Http404
 from django.shortcuts import render
@@ -20,10 +20,9 @@ from django.utils import timezone
 from accounts.models import UserProfile
 from directory.models import Category, Commune, Provider
 from leads.models import LeadEvent
-from leads.numeros import personas, por_ficha, sumar
+from leads.numeros import SERIE_MINIMO, en_serie as visitantes_en_serie, personas, por_ficha, sumar
 
 PERIODOS = (7, 30, 90)
-FICHAS_EN_SERIE = 4
 
 
 def _tasa(parte, total):
@@ -119,12 +118,15 @@ def metricas(request):
     perfiles_top = sorted((x for x in fichas if x['visitas'] or x['clics']),
                           key=lambda x: (x['clics'], x['visitas']), reverse=True)[:10]
 
-    # 16-12-2026 — Una persona no le escribe a 4 fichas distintas el mismo día;
-    # un robot que recorre todos los botones del listado, sí. Una consulta.
-    en_serie = (eventos.filter(event_type=LeadEvent.WHATSAPP_CLICK).exclude(visitor='')
-                .values('visitor').annotate(fichas=Count('provider', distinct=True))
-                .filter(fichas__gte=FICHAS_EN_SERIE).aggregate(personas=Count('visitor'), clics=Sum('fichas')))
-    en_serie = {k: v or 0 for k, v in en_serie.items()}
+    # 16-12-2026 — Una persona no le escribe a 6 fichas distintas el mismo día;
+    # un robot que recorre todos los botones del listado, sí. Sus clics ya
+    # salieron de los números de arriba (leads/numeros.py); aquí se dice
+    # cuántos fueron, contados igual que los clics: persona por ficha, dentro
+    # del período. Una consulta.
+    serie = visitantes_en_serie(desde, ahora).values('visitor')
+    clic_serie = Q(event_type=LeadEvent.WHATSAPP_CLICK, visitor__in=serie)
+    en_serie = eventos.aggregate(personas=Count('visitor', distinct=True, filter=clic_serie),
+                                 clics=personas(clic_serie, por_ficha=True))
 
     busquedas, sin_resultados = t['busquedas'], t['sin_resultados']
     registros_iniciados, cuentas, publicados = t['registros_iniciados'], t['cuentas'], t['publicados']
@@ -156,7 +158,7 @@ def metricas(request):
             visitantes=Count('visitor', distinct=True, filter=~Q(visitor='')),
             busquedas=Count('id', filter=busqueda),
             fichas=personas(Q(event_type=LeadEvent.DETAIL_VIEW), por_ficha=True),
-            whatsapp=personas(Q(event_type=LeadEvent.WHATSAPP_CLICK), por_ficha=True),
+            whatsapp=personas(Q(event_type=LeadEvent.WHATSAPP_CLICK) & ~Q(visitor__in=serie), por_ficha=True),
             cuentas=Count('id', filter=Q(event_type=LeadEvent.SIGNUP_DONE)),
             publicados=Count('id', filter=Q(event_type=LeadEvent.PROFILE_PUBLISHED)),
         ).order_by('-dia')[:31]
@@ -206,13 +208,14 @@ def metricas(request):
         _fila('Clics en WhatsApp', clics, antes=f['clics_antes'],
               que='Personas por día que tocaron el botón de WhatsApp de una ficha. Es intención de contacto, '
                   'no una conversación ni un trabajo hecho. Quien toca en dos lugares cuenta en los dos, '
-                  'así que el desglose puede sumar más que el total.',
+                  'así que el desglose puede sumar más que el total. No incluye los de "WhatsApp en serie".',
               extra=f"{f['clics_ficha']} desde la ficha · {f['clics_tarjeta']} desde la tarjeta del listado"
                     + (f' · {clics_otros} con el link directo' if clics_otros else '')),
         _fila('WhatsApp en serie', en_serie['personas'],
-              que=f'Personas que tocaron WhatsApp en {FICHAS_EN_SERIE} fichas o más el mismo día '
-                  f"({en_serie['clics']} clics). Una persona rara vez lo hace; un robot que recorre el "
-                  'listado, sí. Si sube, los clics de arriba están inflados.'),
+              que=f'Personas que tocaron WhatsApp en {SERIE_MINIMO} fichas o más el mismo día '
+                  f"({en_serie['clics']} clics). Un cliente no le escribe a tantos; un robot que recorre el "
+                  'listado, sí. Esos clics NO se cuentan: ni arriba, ni en "Tu semana" del profesional, '
+                  'ni en su correo.'),
         _fila('Escriben desde la ficha', f'{tasa_clic}%' if tasa_clic is not None else '—',
               que='De cada 100 personas que abren una ficha, cuántas tocan WhatsApp ahí mismo. '
                   'Los clics desde la tarjeta del listado no pasan por la ficha y no entran aquí.'),

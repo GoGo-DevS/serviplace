@@ -11,8 +11,15 @@ así que hashes distintos = personas distintas de cada día, sumadas: quien
 vuelve otro día cuenta otra vez; quien recarga, no. Las filas sin hash
 (anteriores al 18-10-2026 o creadas a mano) cuentan una cada una.
 
+Los clics de WhatsApp EN SERIE no cuentan en ninguno de los tres: quien toca
+WhatsApp en SERIE_MINIMO fichas distintas el mismo día no es un cliente, es
+un robot que recorre el listado (en vivo, 16-12-2026: 179 de los 372 clics del
+mes venían de 14 de esos). Sus visitas sí cuentan.
+
 Todo con consultas agregadas (G-04): una consulta, haya 1 ficha o 500.
 """
+from datetime import timedelta
+
 from django.db.models import CharField, Count, Q, Value
 from django.db.models.functions import Concat
 
@@ -23,6 +30,9 @@ CLIC = LeadEvent.WHATSAPP_CLICK
 # `desde` del botón de WhatsApp (directory/views.py, whatsapp_redirect).
 DESDE_FICHA = 'ficha'
 DESDE_TARJETA = 'tarjeta'
+# Fichas distintas con WhatsApp el mismo día desde las que ya es un robot.
+SERIE_MINIMO = 6
+_UN_DIA = timedelta(days=1)
 
 
 def personas(filtro=None, *, por_ficha=False):
@@ -38,6 +48,26 @@ def personas(filtro=None, *, por_ficha=False):
             + Count('id', filter=filtro & Q(visitor='')))
 
 
+def en_serie(desde, hasta):
+    """Visitantes (persona-día) que tocaron WhatsApp en SERIE_MINIMO fichas o más.
+
+    Mira desde un día antes y hasta un día después: el hash cambia a
+    medianoche, así que el día que cruza el borde del período se mira entero.
+    Siempre sobre TODAS las fichas, aunque el que pregunta sea una sola: un
+    robot que tocó 10 fichas tampoco cuenta en la única que es de esta persona.
+    Devuelve un queryset `visitor` + `fichas`, para usar como subconsulta.
+    """
+    return (LeadEvent.objects
+            .filter(event_type=CLIC, created_at__gte=desde - _UN_DIA, created_at__lt=hasta + _UN_DIA)
+            .exclude(visitor='').values('visitor')
+            .annotate(fichas=Count('provider', distinct=True)).filter(fichas__gte=SERIE_MINIMO))
+
+
+def sin_serie(eventos, desde, hasta):
+    """`eventos` sin los clics de quien estuvo en serie (las visitas quedan)."""
+    return eventos.exclude(event_type=CLIC, visitor__in=en_serie(desde, hasta).values('visitor'))
+
+
 def por_ficha(desde, hasta, *, antes_desde=None, providers=None, campos=()):
     """Visitas y clics de cada ficha en [desde, hasta), en UNA consulta.
 
@@ -45,11 +75,12 @@ def por_ficha(desde, hasta, *, antes_desde=None, providers=None, campos=()):
     misma consulta (`visitas_antes`, `clics_antes`), para comparar.
     `providers` limita a esas fichas (G-02: el correo de uno nunca suma las de
     otro). Devuelve {provider_id: fila}; solo trae fichas con algún evento.
+    Sin los clics en serie (`en_serie`).
     """
-    eventos = LeadEvent.objects.filter(
+    eventos = sin_serie(LeadEvent.objects.filter(
         provider__isnull=False, event_type__in=(VISITA, CLIC),
         created_at__gte=antes_desde or desde, created_at__lt=hasta,
-    )
+    ), antes_desde or desde, hasta)
     if providers is not None:
         eventos = eventos.filter(provider__in=providers)
     ahora = Q(created_at__gte=desde)

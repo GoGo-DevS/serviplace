@@ -285,6 +285,27 @@ class CadaUnoLoSuyo(Base):
         self.assertEqual([m.to for m in mail.outbox], [['juan@example.cl']])
 
 
+class LosClicsEnSerieNoCuentan(Base):
+    """Quien toca WhatsApp en 6 fichas el mismo día es un robot (16-12-2026): no
+    suma en el correo ni en "Tu semana", aunque solo UNA de esas fichas sea de
+    esta persona y las otras cinco de otro."""
+
+    def test_un_robot_que_toco_seis_fichas_no_suma_en_la_de_juan(self):
+        pedro = User.objects.create_user('pedro', email='pedro@example.cl', password=CLAVE)
+        otras = [self.crear_ficha(pedro, f'Pintura {i}', 'Pedro Soto') for i in range(5)]
+        robot = Client()
+        for f in (self.ficha, *otras):
+            robot.get(reverse('directory:whatsapp_redirect', args=[f.slug]) + '?desde=tarjeta', **HUMANO)
+        self.visitar(self.ficha, OTRO_HUMANO, clic=True)  # una persona de verdad
+        self.a_la_semana_pasada()
+
+        correo_semanal.enviar_pendientes()
+        [correo] = self.correos_para(self.juan)
+        self.assertIn('Clics a tu WhatsApp: 1 (la semana anterior: 0)', correo.body)
+        self.client.force_login(self.juan)
+        self.assertEqual(self.client.get(reverse('accounts:dashboard')).context['tu_semana']['clics'], 1)
+
+
 class SiElCorreoSeCae(Base):
     """C7."""
 

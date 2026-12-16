@@ -29,8 +29,7 @@ prenda `CORREO_SEMANAL=1` después de revisar el ensayo.
 
 1. `EMAIL_HOST=smtp-relay.brevo.com`, `EMAIL_PORT=2525` (Render gratis
    bloquea 25, 465 y 587), `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD` (la
-   clave SMTP de Brevo, no la de la cuenta). Desde el 16-12 están puestas
-   todas menos la clave.
+   clave SMTP de Brevo, no la de la cuenta). Puestas todas el 16-12.
 2. `DEFAULT_FROM_EMAIL=ServiPlace <hola@serviplace.cl>` o la dirección que
    se autentique en Brevo (tiene que ser del dominio `serviplace.cl`).
 3. Abrir `/cuenta/correo-semanal/`, revisar a quién le llega y abrir dos o
@@ -78,6 +77,10 @@ ServiPlace le trae gente, y lo empuja a completar y compartir su ficha.
 - C3 El link de baja funciona sin sesión y, después, no sale más correo.
 - C4 Los números del correo = los del panel = los de `LeadEvent` de esa semana.
 - C5 Un bot no suma, y 5 recargas del mismo visitante el mismo día cuentan 1.
+  Desde el 16-12 tampoco suman los clics de quien toca WhatsApp en 6 fichas o
+  más el mismo día (en vivo eran 179 de 372 clics del mes, de 14 visitantes).
+  Se filtra en `leads/numeros.py`, así que vale igual para el panel del
+  equipo, "Tu semana" y el correo.
 - C6 Un correo de un profesional nunca lleva datos de otro (G-02).
 - C7 Si el servicio de correo falla, el sitio sigue y queda anotado; se reintenta.
 

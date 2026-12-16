@@ -17,12 +17,14 @@ import re
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
 from directory.models import Provider
 
 from .models import LeadEvent
+from .numeros import por_ficha, sumar
 from .tests import HUMANO, Base
 
 User = get_user_model()
@@ -207,7 +209,9 @@ class LosClicsDicenDeDondeVienen(PanelBase):
 
 
 class WhatsAppEnSerie(PanelBase):
-    """Una persona no le escribe a 4 fichas el mismo día; un robot que recorre el listado, sí."""
+    """Un cliente no le escribe a 6 fichas el mismo día; un robot que recorre el
+    listado, sí. En vivo eran 179 de los 372 clics del mes (16-12-2026). Sus
+    clics no cuentan en ninguna parte (leads/numeros.py); sus visitas, sí."""
 
     def _fichas(self, n):
         return [Provider.objects.create(
@@ -215,18 +219,51 @@ class WhatsAppEnSerie(PanelBase):
             commune=self.maipu, description='Descripción.', short_description='Corta.',
             phone='+56 9 3333 4444', whatsapp_number='56933334444', is_active=True) for i in range(n)]
 
-    def test_cuatro_fichas_el_mismo_dia_es_en_serie(self):
-        for f in self._fichas(4):
-            self.client.get(reverse('directory:whatsapp_redirect', args=[f.slug]) + '?desde=tarjeta', **HUMANO)
-        self.client.get(reverse('directory:whatsapp_redirect', args=[self.perfil.slug]), **OTRO_HUMANO)
-        r = self.panel()
-        self.assertEqual(r.context['en_serie'], {'personas': 1, 'clics': 4})
-        self.assertEqual(self.fila(r, 'WhatsApp en serie')['valor'], 1)
+    def _clic(self, ficha, cabeceras=HUMANO):
+        self.client.get(reverse('directory:whatsapp_redirect', args=[ficha.slug]) + '?desde=tarjeta', **cabeceras)
 
-    def test_tres_fichas_no(self):
-        for f in self._fichas(3):
-            self.client.get(reverse('directory:whatsapp_redirect', args=[f.slug]) + '?desde=tarjeta', **HUMANO)
-        self.assertEqual(self.panel().context['en_serie'], {'personas': 0, 'clics': 0})
+    def test_seis_fichas_el_mismo_dia_es_en_serie_y_no_cuenta(self):
+        for f in self._fichas(6):
+            self._clic(f)
+        self._clic(self.perfil, OTRO_HUMANO)  # una persona de verdad
+        r = self.panel()
+        self.assertEqual(r.context['en_serie'], {'personas': 1, 'clics': 6})
+        self.assertEqual(self.fila(r, 'WhatsApp en serie')['valor'], 1)
+        self.assertEqual((r.context['clics'], r.context['clics_tarjeta']), (1, 1))
+        self.assertEqual(r.context['serie_dias'][0]['whatsapp'], 1)
+        self.assertEqual([x['clics'] for x in r.context['perfiles_top']], [1])
+
+    def test_cinco_fichas_todavia_es_una_persona(self):
+        for f in self._fichas(5):
+            self._clic(f)
+        r = self.panel()
+        self.assertEqual(r.context['en_serie'], {'personas': 0, 'clics': 0})
+        self.assertEqual(r.context['clics'], 5)
+        self.assertEqual(r.context['serie_dias'][0]['whatsapp'], 5)
+
+    def test_sus_visitas_si_cuentan(self):
+        for f in self._fichas(6):
+            self.client.get(f.get_absolute_url(), **HUMANO)
+            self._clic(f)
+        r = self.panel()
+        self.assertEqual((r.context['vistas'], r.context['clics']), (6, 0))
+
+    def test_el_periodo_anterior_tampoco_los_cuenta(self):
+        for f in self._fichas(6):
+            self._clic(f)
+        self._clic(self.perfil, OTRO_HUMANO)
+        LeadEvent.objects.update(created_at=F('created_at') - timedelta(days=40))
+        self.assertEqual(self.fila(self.panel(), 'Clics en WhatsApp')['antes'], 1)
+
+    def test_el_dia_que_cruza_el_borde_del_periodo_se_mira_entero(self):
+        """El hash es de un día: 3 clics antes de `desde` y 3 después son la misma serie."""
+        ahora = timezone.now()
+        for i, f in enumerate(self._fichas(6)):
+            e = LeadEvent.objects.create(event_type=LeadEvent.WHATSAPP_CLICK, source_page='tarjeta',
+                                         provider=f, visitor='robot-de-prueba1')
+            LeadEvent.objects.filter(pk=e.pk).update(created_at=ahora - timedelta(hours=10 - i))
+        filas = por_ficha(ahora - timedelta(hours=7), ahora)
+        self.assertEqual(sumar(filas.values(), 'clics')['clics'], 0)
 
 
 class ElDiagnosticoCompara(PanelBase):
