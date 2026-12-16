@@ -80,11 +80,22 @@ class AvisoAlConfirmar(TestCase):
         self.assertIn(f'marca la casilla de Instagram al editar tu ficha: https://serviplace.cl'
                       f'{reverse("accounts:provider_edit", args=[p.slug])}', texto)
 
-    def test_sin_nombre_de_contacto_saluda_al_negocio_y_el_texto_no_lleva_signos_de_apertura(self):
-        texto = mensaje_whatsapp_confirmado(self._perfil(contact_name=''))
-        self.assertTrue(texto.startswith('Hola Gásfiter Maipú!'))
+    def test_saluda_por_el_nombre_solo_si_es_de_una_persona(self):
+        # 16-12-2026: a Casa Ain Wellness le llegó "Hola Casa!".
+        casos = [('Alvaro Kaula', 'Casa Ain Wellness', 'Hola Alvaro!'),
+                 ('Casa Ain', 'Casa Ain Wellness', 'Hola!'),
+                 ('Casa Ain Wellness', 'Casa Ain Wellness', 'Hola!'),
+                 ('', 'Gásfiter Maipú', 'Hola!')]
+        for contacto, negocio, saludo in casos:
+            texto = mensaje_whatsapp_confirmado(self._perfil(contact_name=contacto, business_name=negocio))
+            self.assertTrue(texto.startswith(f'{saludo} Gracias por escribirnos.'), (contacto, texto[:30]))
+
+    def test_el_texto_no_lleva_signos_de_apertura_ni_emojis_que_wa_me_pierde(self):
+        texto = mensaje_whatsapp_confirmado(self._perfil(historia_ig_autorizada=True, instagram='juan.gasfiter'))
         for signo in ('¿', '¡', '«', '»'):
             self.assertNotIn(signo, texto)
+        # WhatsApp Web se comió el 🙌 del link wa.me: nada fuera del plano básico de Unicode.
+        self.assertEqual([c for c in texto if ord(c) > 0xFFFF], [])
 
     def test_no_se_arma_para_fichas_sin_confirmar_ni_con_numero_invalido(self):
         sin_confirmar = self._perfil()

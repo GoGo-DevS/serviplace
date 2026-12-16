@@ -425,8 +425,14 @@ def mensaje_whatsapp_confirmado(provider):
     WhatsApp confirmado sube en los listados (ProviderQuerySet.por_confianza) y
     la historia en @serviplace.cl sale sola si marcó la casilla.
     """
-    nombre = (provider.contact_name or '').split()[:1] or [provider.business_name]
-    lineas = [f'Hola {nombre[0]}! Gracias por escribirnos 🙌 Tu WhatsApp ya quedó confirmado en ServiPlace: '
+    # 16-12-2026, primer envío real: "Hola Casa!" (su nombre de contacto era el
+    # del negocio) y WhatsApp Web se comió el emoji del link. Si el primer nombre
+    # también está en el nombre del negocio, no se sabe si es una persona: "Hola!".
+    # Y sin emojis: el link wa.me no los lleva bien.
+    nombre = (provider.contact_name or '').split()[:1]
+    negocio = provider.business_name.lower().split()
+    saludo = f'Hola {nombre[0]}!' if nombre and nombre[0].lower() not in negocio else 'Hola!'
+    lineas = [f'{saludo} Gracias por escribirnos. Tu WhatsApp ya quedó confirmado en ServiPlace: '
               f'tu ficha lleva el sello y sale antes en los listados.']
     if provider.historia_ig_autorizada:
         usuario = provider.usuario_instagram
