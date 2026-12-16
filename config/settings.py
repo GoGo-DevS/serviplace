@@ -310,9 +310,10 @@ IG_HISTORIA_DEL_DIA_SOLA = (os.environ.get('IG_HISTORIA_DEL_DIA_SOLA', '1').stri
                             and sys.argv[1:2] != ['test'])
 # Correo (16-12-2026): el resumen semanal de cada profesional
 # (accounts/correo_semanal.py). Servicio SMTP de Brevo: host smtp-relay.brevo.com,
-# puerto 587, usuario y clave SMTP que da Brevo. Usuario y clave los pega Diego
-# en Render > Environment; nunca en el repo. Sin EMAIL_HOST, los correos se
-# escriben en la consola y no sale ninguno.
+# usuario y clave SMTP que da Brevo. En Render va EMAIL_PORT=2525: el plan
+# gratis de Render bloquea 25, 465 y 587. La clave la pega Diego en Render >
+# Environment; nunca en el repo. Sin EMAIL_HOST, los correos se escriben en la
+# consola y no sale ninguno.
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '').strip()
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()

@@ -27,8 +27,10 @@ prenda `CORREO_SEMANAL=1` después de revisar el ensayo.
 
 ## Para prenderlo (Render > serviplace > Environment)
 
-1. `EMAIL_HOST=smtp-relay.brevo.com`, `EMAIL_HOST_USER` y
-   `EMAIL_HOST_PASSWORD` (la clave SMTP de Brevo, no la de la cuenta).
+1. `EMAIL_HOST=smtp-relay.brevo.com`, `EMAIL_PORT=2525` (Render gratis
+   bloquea 25, 465 y 587), `EMAIL_HOST_USER` y `EMAIL_HOST_PASSWORD` (la
+   clave SMTP de Brevo, no la de la cuenta). Desde el 16-12 están puestas
+   todas menos la clave.
 2. `DEFAULT_FROM_EMAIL=ServiPlace <hola@serviplace.cl>` o la dirección que
    se autentique en Brevo (tiene que ser del dominio `serviplace.cl`).
 3. Abrir `/cuenta/correo-semanal/`, revisar a quién le llega y abrir dos o
