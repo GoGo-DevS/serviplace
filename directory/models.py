@@ -1,12 +1,14 @@
 import hashlib
 import re
 import secrets
+from datetime import timedelta
 from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -752,8 +754,14 @@ class HistoriaDiaria(models.Model):
     las que marcaron la casilla: la que lleva más tiempo sin salir. Una fila
     por fecha (unique): aunque el reloj llame varias veces, sale una sola.
     Igual que HistoriaInstagram, cuenta como publicada solo con el media_id.
+
+    `publicando_desde` (15-12-2026) marca un intento en curso. Se guarda ANTES
+    de llamar a Instagram: si gunicorn recicla el worker a mitad de la
+    publicación (cada ~500 visitas), el intento queda contado y nadie lanza
+    otro mientras tanto. Pasado PUBLICANDO_MAXIMO se da por cortado.
     """
     MAX_INTENTOS = 3
+    PUBLICANDO_MAXIMO = timedelta(minutes=10)
 
     fecha = models.DateField(unique=True)
     provider = models.ForeignKey(Provider, on_delete=models.SET_NULL, null=True, blank=True,
@@ -764,6 +772,7 @@ class HistoriaDiaria(models.Model):
     error = models.TextField(blank=True)
     creada_en = models.DateTimeField(auto_now_add=True)
     publicada_en = models.DateTimeField(null=True, blank=True)
+    publicando_desde = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ('-fecha',)
@@ -776,6 +785,12 @@ class HistoriaDiaria(models.Model):
     @property
     def publicada(self):
         return bool(self.media_id)
+
+    def publicandose(self, ahora=None):
+        """Hay un intento en curso que todavía no se da por cortado."""
+        ahora = ahora or timezone.now()
+        return (not self.publicada and self.publicando_desde is not None
+                and ahora - self.publicando_desde < self.PUBLICANDO_MAXIMO)
 
 
 class CredencialInstagram(models.Model):

@@ -438,6 +438,8 @@ def historia_del_dia_reloj(request, clave):
         dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
         if dia and dia.publicada:
             estado, codigo = 'ya salió la de hoy', 200
+        elif dia and dia.publicandose():
+            estado, codigo = 'publicándose', 200
         elif dia and dia.intentos >= HistoriaDiaria.MAX_INTENTOS:
             estado, codigo = 'sin más intentos hoy', 200
         elif settings.IG_PUBLICAR_EN_HILO:

@@ -74,6 +74,12 @@ class ErrorContenedor(ErrorInstagram):
     no hay nada publicado, así que se puede probar con la imagen."""
 
 
+class ErrorDudoso(ErrorInstagram):
+    """media_publish no respondió y tampoco se pudo preguntar al contenedor: la
+    historia puede haber salido. Nada automático la reintenta (se duplicaría);
+    solo el botón de comprobaciones, después de mirar @serviplace.cl."""
+
+
 def configurado():
     return bool(settings.IG_USER_ID and settings.IG_ACCESS_TOKEN)
 
@@ -216,7 +222,7 @@ def _publicar_contenedor(datos, token, esperas, estado):
             return f'contenedor:{contenedor}'[:40]
         if estado_final in ('FINISHED', 'ERROR', 'EXPIRED'):
             raise
-        raise ErrorInstagram(f'{e}. No se pudo saber si salió: revisa @serviplace.cl antes de reintentar') from None
+        raise ErrorDudoso(f'{e}. No se pudo saber si salió: revisa @serviplace.cl antes de reintentar') from None
     if not media_id:
         raise ErrorInstagram('Instagram no devolvió el id de la historia publicada')
     return str(media_id)
@@ -333,6 +339,8 @@ def publicar_en_segundo_plano(provider_id, forzar=False):
 DIAS_ENTRE_HISTORIAS = 5
 # Horas (de Chile) en que el reloj puede publicarla: nada de historias a las 4 AM.
 HORARIO_DEL_DIA = (10, 21)
+# Desde esta hora el sitio la publica solo, con la primera visita (15-12-2026).
+HORA_DE_LA_HISTORIA = 12
 
 
 def candidatas_del_dia(ahora=None):
@@ -368,20 +376,31 @@ def clave_del_reloj():
     return hmac.new(settings.SECRET_KEY.encode(), b'historia-del-dia', hashlib.sha256).hexdigest()[:32]
 
 
+def toca_publicar_sola(ahora=None):
+    """Desde HORA_DE_LA_HISTORIA hasta el cierre del horario, el propio sitio
+    lanza la historia del día con la primera visita (ver directory/middleware.py)."""
+    hora = timezone.localtime(ahora or timezone.now()).hour
+    return HORA_DE_LA_HISTORIA <= hora < HORARIO_DEL_DIA[1]
+
+
 def publicar_historia_del_dia(hoy=None, forzar=False):
     """Publica la historia de hoy si todavía no salió. Devuelve (dia, publicada_ahora).
 
-    La fila del día queda bloqueada mientras se publica: si el reloj llama dos
-    veces seguidas, la segunda espera y ve que ya salió. Si falla, el siguiente
-    llamado reintenta la misma ficha, hasta MAX_INTENTOS en el día. `forzar` es el
-    botón de comprobaciones: reintenta aunque se hayan gastado esos intentos.
+    Tres pasos. 1) Con la fila del día bloqueada (transacción corta) se elige la
+    ficha, se cuenta el intento y se marca `publicando_desde`. 2) Se publica en
+    Instagram sin bloquear nada (con video tarda ~90 s). 3) Se guarda el
+    resultado. Si llegan dos llamados a la vez, el segundo ve la marca y no
+    publica otra. Si el worker muere en el paso 2, el intento quedó contado y la
+    marca vence a los PUBLICANDO_MAXIMO: el siguiente llamado reintenta la misma
+    ficha, hasta MAX_INTENTOS en el día. `forzar` es el botón de comprobaciones:
+    reintenta aunque se hayan gastado esos intentos, pero nunca encima de uno en curso.
     """
     if not configurado():
         return None, False
     hoy = hoy or timezone.localdate()
     with transaction.atomic():
         dia, _ = HistoriaDiaria.objects.select_for_update().get_or_create(fecha=hoy)
-        if dia.publicada or (dia.intentos >= HistoriaDiaria.MAX_INTENTOS and not forzar):
+        if dia.publicada or dia.publicandose() or (dia.intentos >= HistoriaDiaria.MAX_INTENTOS and not forzar):
             return dia, False
         provider = dia.provider
         if provider is None or motivo_para_no_publicar(provider):
@@ -394,20 +413,29 @@ def publicar_historia_del_dia(hoy=None, forzar=False):
             return dia, False
         dia.provider = provider
         dia.intentos += 1
+        dia.publicando_desde = timezone.now()
+        dia.save(update_fields=['provider', 'intentos', 'publicando_desde'])
+
+    estado = {'usuario': provider.usuario_instagram, 'notas': []}
+    try:
         token = renovar_token_si_toca()
-        estado = {'usuario': provider.usuario_instagram, 'notas': []}
-        try:
-            media_id = _publicar_ficha(provider, token, estado)
-        except ErrorInstagram as e:
-            dia.error = ' · '.join([*estado['notas'], str(e)])[:1000]
-            dia.save(update_fields=['provider', 'intentos', 'error'])
+        media_id = _publicar_ficha(provider, token, estado)
+    except Exception as e:
+        dia.error = ' · '.join([*estado['notas'], str(e) or type(e).__name__])[:1000]
+        dia.publicando_desde = None
+        if isinstance(e, ErrorDudoso):
+            dia.intentos = max(dia.intentos, HistoriaDiaria.MAX_INTENTOS)
+        dia.save(update_fields=['intentos', 'error', 'publicando_desde'])
+        if isinstance(e, ErrorInstagram):
             return dia, False
-        dia.media_id = media_id
-        dia.con_mencion = estado['usuario']
-        dia.error = ' · '.join(estado['notas'])[:1000]
-        dia.publicada_en = timezone.now()
-        dia.save(update_fields=['provider', 'intentos', 'media_id', 'con_mencion', 'error', 'publicada_en'])
-        return dia, True
+        raise
+    dia.media_id = media_id
+    dia.con_mencion = estado['usuario']
+    dia.error = ' · '.join(estado['notas'])[:1000]
+    dia.publicada_en = timezone.now()
+    dia.publicando_desde = None
+    dia.save(update_fields=['media_id', 'con_mencion', 'error', 'publicada_en', 'publicando_desde'])
+    return dia, True
 
 
 def publicar_del_dia_en_segundo_plano(forzar=False):

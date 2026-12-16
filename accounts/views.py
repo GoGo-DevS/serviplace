@@ -365,6 +365,7 @@ def comprobaciones(request):
         'siguiente_del_dia': (instagram.candidatas_del_dia() or [None])[0],
         'dias_entre_historias': instagram.DIAS_ENTRE_HISTORIAS,
         'horario_del_dia': instagram.HORARIO_DEL_DIA,
+        'hora_de_la_historia': instagram.HORA_DE_LA_HISTORIA,
         'url_reloj': request.build_absolute_uri(
             reverse('directory:historia_del_dia_reloj', args=[instagram.clave_del_reloj()])),
         'url_rnpi': 'https://rnpi.superdesalud.gob.cl/',
@@ -418,6 +419,10 @@ def _avisar_historia_del_dia(request):
     dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
     if dia and dia.publicada:
         messages.info(request, f'La historia de hoy ya salió: {dia.provider}.')
+        return
+    if dia and dia.publicandose():
+        messages.info(request, f'La historia de hoy se está publicando desde las '
+                               f'{timezone.localtime(dia.publicando_desde):%H:%M}. Recarga en uno o dos minutos.')
         return
     if settings.IG_PUBLICAR_EN_HILO:
         instagram.publicar_del_dia_en_segundo_plano(forzar=True)

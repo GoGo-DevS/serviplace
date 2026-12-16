@@ -117,9 +117,10 @@ class HistoriaInstagramAdmin(admin.ModelAdmin):
 
 @admin.register(HistoriaDiaria)
 class HistoriaDiariaAdmin(admin.ModelAdmin):
-    """Solo para mirar: la publica el reloj o el botón de /cuenta/comprobaciones/."""
+    """Solo para mirar: la publica el propio sitio (desde las 12:00), el reloj o el botón de /cuenta/comprobaciones/."""
     list_display = ('fecha', 'provider', 'publicada_en', 'con_mencion', 'intentos', 'error')
-    readonly_fields = ('fecha', 'provider', 'intentos', 'media_id', 'con_mencion', 'error', 'creada_en', 'publicada_en')
+    readonly_fields = ('fecha', 'provider', 'intentos', 'media_id', 'con_mencion', 'error', 'creada_en', 'publicada_en',
+                       'publicando_desde')
 
     def has_add_permission(self, request):
         return False

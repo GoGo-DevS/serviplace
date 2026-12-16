@@ -6,6 +6,7 @@ Render: RENDER=true → DEBUG=False, Postgres por DATABASE_URL (Neon), media en
 Cloudflare R2 (5 variables, guarda que falla cerrada), WhiteNoise para estáticos.
 """
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -122,6 +123,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'directory.middleware.HistoriaDelDiaMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -300,6 +302,11 @@ IG_GRAPH_VERSION = os.environ.get('IG_GRAPH_VERSION', 'v23.0').strip()
 IG_HISTORIA_VIDEO = os.environ.get('IG_HISTORIA_VIDEO', '1').strip() != '0'
 # Publicar en un hilo aparte (el video tarda más que el límite de una petición).
 IG_PUBLICAR_EN_HILO = os.environ.get('IG_PUBLICAR_EN_HILO', '1').strip() != '0'
+# La historia del día la lanza el propio sitio con la primera visita desde las
+# 12:00 (directory/middleware.py, 15-12-2026). "0" = solo el reloj y el botón.
+# Apagada en las pruebas: ahí se prende a propósito, con Instagram falso.
+IG_HISTORIA_DEL_DIA_SOLA = (os.environ.get('IG_HISTORIA_DEL_DIA_SOLA', '1').strip() != '0'
+                            and sys.argv[1:2] != ['test'])
 GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
 GOOGLE_MAPS_REGION = 'CL'
 

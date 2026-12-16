@@ -23,7 +23,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from directory import instagram
+from directory import instagram, middleware
 from directory.models import (Category, Commune, CredencialInstagram, HistoriaDiaria, HistoriaInstagram, Provider,
                               Region)
 from directory.tests_historias_ig import CONECTADO, InstagramFalso
@@ -61,10 +61,10 @@ class HistoriaDelDia(TestCase):
                                       media_id=f'antes-{provider.pk}-{hace_dias}', intentos=1,
                                       publicada_en=MEDIODIA - timezone.timedelta(days=hace_dias))
 
-    def _publicar(self, falso=None, **kw):
+    def _publicar(self, falso=None, ahora=MEDIODIA, **kw):
         falso = falso or InstagramFalso()
         with mock.patch.object(instagram, '_llamar', falso), mock.patch.object(time, 'sleep'), \
-                mock.patch.object(timezone, 'now', return_value=MEDIODIA):
+                mock.patch.object(timezone, 'now', return_value=ahora):
             resultado = instagram.publicar_historia_del_dia(hoy=HOY, **kw)
         return resultado, falso
 
@@ -171,6 +171,74 @@ class HistoriaDelDia(TestCase):
         self.assertIsNone(dia)
         self.assertEqual(HistoriaDiaria.objects.count(), 0)
 
+    # --- Un intento en curso (15-12-2026) -----------------------------------------
+    # gunicorn recicla cada worker a las ~500 visitas y una historia con video
+    # tarda ~90 s: el intento se anota ANTES de llamar a Instagram.
+
+    def test_el_intento_queda_anotado_antes_de_llamar_a_instagram(self):
+        self._ficha('Una')
+        falso, visto = InstagramFalso(), []
+
+        def espia(*a, **kw):
+            if not visto:
+                d = HistoriaDiaria.objects.get(fecha=HOY)
+                visto.append((d.intentos, d.publicando_desde))
+            return falso(*a, **kw)
+        (dia, ahora), _ = self._publicar(espia)
+        self.assertTrue(ahora)
+        self.assertEqual(visto, [(1, MEDIODIA)])
+        dia.refresh_from_db()
+        self.assertIsNone(dia.publicando_desde)
+
+    def test_si_el_worker_muere_a_mitad_el_intento_queda_contado_y_nadie_lo_pisa(self):
+        ficha = self._ficha('Una')
+        self._ficha('Otra')
+
+        class Muerte(BaseException):
+            pass
+
+        def muere(*a, **kw):
+            raise Muerte
+        with self.assertRaises(Muerte):
+            self._publicar(muere)
+        dia = HistoriaDiaria.objects.get(fecha=HOY)
+        self.assertEqual((dia.intentos, dia.publicando_desde, dia.provider), (1, MEDIODIA, ficha))
+        # A los 5 minutos sigue "publicándose": ni el reloj ni el botón suben otra.
+        for forzar in (False, True):
+            (dia, ahora), falso = self._publicar(ahora=MEDIODIA + timezone.timedelta(minutes=5), forzar=forzar)
+            self.assertFalse(ahora)
+            self.assertEqual(falso.llamadas, [])
+        # Pasado PUBLICANDO_MAXIMO se da por cortado: reintenta la MISMA ficha.
+        (dia, ahora), falso = self._publicar(ahora=MEDIODIA + HistoriaDiaria.PUBLICANDO_MAXIMO)
+        self.assertTrue(ahora)
+        self.assertEqual((dia.intentos, dia.provider), (2, ficha))
+        self.assertIsNone(dia.publicando_desde)
+
+    def test_un_error_inesperado_queda_anotado_y_libera_el_intento(self):
+        self._ficha('Una')
+
+        def revienta(*a, **kw):
+            raise RuntimeError('se cayó el disco')
+        with self.assertRaises(RuntimeError):
+            self._publicar(revienta)
+        dia = HistoriaDiaria.objects.get(fecha=HOY)
+        self.assertIn('se cayó el disco', dia.error)
+        self.assertEqual(dia.intentos, 1)
+        self.assertIsNone(dia.publicando_desde)
+
+    def test_si_no_se_sabe_si_salio_nada_automatico_la_reintenta(self):
+        self._ficha('Una')
+        (dia, ahora), _ = self._publicar(InstagramFalso(publicar_se_corta=True, estado_tras_publicar=None))
+        self.assertFalse(ahora)
+        self.assertIn('No se pudo saber si salió', dia.error)
+        self.assertEqual(dia.intentos, HistoriaDiaria.MAX_INTENTOS)
+        (dia, ahora), falso = self._publicar()
+        self.assertFalse(ahora)
+        self.assertEqual(falso.llamadas, [])
+        # Diego mira @serviplace.cl y, si no salió, aprieta el botón.
+        (dia, ahora), _ = self._publicar(forzar=True)
+        self.assertTrue(ahora)
+
     # --- La URL del reloj ---------------------------------------------------------
 
     def _reloj(self, clave=None, hora=12):
@@ -212,6 +280,25 @@ class HistoriaDelDia(TestCase):
         self.assertEqual(r.status_code, 202)
         hilo.assert_called_once_with()
 
+    def test_el_reloj_y_comprobaciones_avisan_que_se_esta_publicando(self):
+        ficha = self._ficha('Una')
+        HistoriaDiaria.objects.create(fecha=HOY, provider=ficha, intentos=1,
+                                      publicando_desde=MEDIODIA - timezone.timedelta(minutes=2))
+        r, falso = self._reloj()
+        self.assertEqual(r.json()['estado'], 'publicándose')
+        self.assertEqual(falso.llamadas, [])
+        hoy = HistoriaDiaria.objects.create(fecha=timezone.localdate(), provider=ficha, intentos=1,
+                                            publicando_desde=timezone.now() - timezone.timedelta(minutes=2))
+        jefe = User.objects.create_user('jefe', password='clave-larga-de-verdad-99', is_staff=True)
+        self.client.force_login(jefe)
+        r = self.client.get(reverse('accounts:comprobaciones'))
+        self.assertContains(r, f'Publicándose desde las {timezone.localtime(hoy.publicando_desde):%H:%M}')
+        falso = InstagramFalso()
+        with mock.patch.object(instagram, '_llamar', falso):
+            r = self.client.post(reverse('accounts:comprobaciones'), {'accion': 'historia_del_dia'}, follow=True)
+        self.assertContains(r, 'se está publicando desde las')
+        self.assertEqual(falso.llamadas, [])
+
     def test_la_clave_sale_de_secret_key(self):
         with override_settings(SECRET_KEY='una'):
             una = instagram.clave_del_reloj()
@@ -244,3 +331,120 @@ class HistoriaDelDia(TestCase):
         r = self.client.get(reverse('accounts:comprobaciones'))
         self.assertEqual(r.status_code, 404)
         self.assertNotIn(instagram.clave_del_reloj(), r.content.decode())
+
+
+@override_settings(IG_HISTORIA_DEL_DIA_SOLA=True, **CONECTADO)
+class HistoriaDelDiaSola(TestCase):
+    """15-12-2026, Diego: "quiero que diariamente se publiquen historias". Sin
+    nadie que cree el reloj en cron-job.org, el sitio la lanza solo con la
+    primera visita desde las 12:00 (directory/middleware.py)."""
+
+    def setUp(self):
+        HistoriaDelDia.setUp(self)
+        middleware._proxima_revision = 0.0
+        middleware._hilo = None
+
+    _ficha = HistoriaDelDia._ficha
+
+    def _visitar(self, hora=12, minuto=5, publica=False, viva=False, con_error=False):
+        """Una visita a la portada a esa hora. El hilo de verdad se reemplaza:
+        si `publica`, corre la misma publicación en el acto (con Instagram falso)."""
+        ahora = timezone.make_aware(datetime(2026, 12, 14, hora, minuto))
+        falso = InstagramFalso()
+
+        def lanzar(**kw):
+            if publica:
+                instagram.publicar_historia_del_dia(**kw)
+            return mock.Mock(is_alive=mock.Mock(return_value=viva))
+        log = (self.assertLogs('directory.middleware', 'ERROR') if con_error
+               else self.assertNoLogs('directory.middleware'))
+        with mock.patch.object(instagram, '_llamar', falso), mock.patch.object(time, 'sleep'), \
+                mock.patch.object(timezone, 'now', return_value=ahora), log, \
+                mock.patch.object(instagram, 'publicar_del_dia_en_segundo_plano', side_effect=lanzar) as hilo:
+            r = self.client.get('/')
+        return r, hilo, falso
+
+    def _de_nuevo(self):
+        middleware._proxima_revision = 0.0
+
+    def test_la_primera_visita_desde_las_12_publica_la_de_hoy(self):
+        ficha = self._ficha('Gásfiter Juan', 'gasfiter.juan')
+        r, hilo, falso = self._visitar(publica=True)
+        hilo.assert_called_once_with()
+        self.assertEqual(len(falso.publicaciones()), 1)
+        dia = HistoriaDiaria.objects.get(fecha=HOY)
+        self.assertTrue(dia.publicada)
+        self.assertEqual(dia.provider, ficha)
+        # Más visitas el mismo día no publican otra, ni pasado el intervalo.
+        r, hilo, _ = self._visitar(publica=True)
+        hilo.assert_not_called()
+        self._de_nuevo()
+        r, hilo, _ = self._visitar(hora=18, publica=True)
+        hilo.assert_not_called()
+        self.assertEqual(HistoriaDiaria.objects.count(), 1)
+
+    def test_si_fallo_la_reintenta_en_la_siguiente_revision(self):
+        self._ficha('Una')
+        falla = InstagramFalso(falla_publicar=True)
+        with mock.patch.object(instagram, '_llamar', falla), mock.patch.object(time, 'sleep'), \
+                mock.patch.object(timezone, 'now', return_value=MEDIODIA):
+            instagram.publicar_historia_del_dia()
+        self.assertFalse(HistoriaDiaria.objects.get().publicada)
+        r, hilo, falso = self._visitar(publica=True)
+        hilo.assert_called_once_with()
+        self.assertTrue(HistoriaDiaria.objects.get().publicada)
+
+    def test_mira_la_base_una_vez_cada_tanto_y_no_en_cada_visita(self):
+        self._ficha('Una')
+        self._visitar()
+        with self.assertNumQueries(0):
+            self.assertIsNone(middleware.revisar_historia_del_dia())
+        self.assertGreater(middleware._proxima_revision, time.monotonic() + middleware.REVISAR_CADA - 60)
+
+    def test_antes_de_las_12_y_desde_las_21_no(self):
+        self._ficha('Una')
+        for hora in (4, 10, 11, 21, 23):
+            self._de_nuevo()
+            r, hilo, _ = self._visitar(hora=hora, minuto=30)
+            hilo.assert_not_called()
+        self._de_nuevo()
+        r, hilo, _ = self._visitar(hora=20, minuto=59)
+        hilo.assert_called_once_with()
+
+    def test_no_lanza_otra_si_ya_salio_si_se_esta_publicando_o_sin_intentos(self):
+        ficha = self._ficha('Una')
+        mediodia = timezone.make_aware(datetime(2026, 12, 14, 12, 5))
+        casos = [{'media_id': 'x', 'publicada_en': mediodia},
+                 {'publicando_desde': mediodia - timezone.timedelta(minutes=2)},
+                 {'intentos': HistoriaDiaria.MAX_INTENTOS, 'error': 'HTTP 500'}]
+        for datos in casos:
+            HistoriaDiaria.objects.all().delete()
+            HistoriaDiaria.objects.create(fecha=HOY, provider=ficha, **datos)
+            self._de_nuevo()
+            r, hilo, _ = self._visitar()
+            hilo.assert_not_called()
+
+    def test_no_lanza_otra_si_la_anterior_de_este_proceso_sigue_viva(self):
+        self._ficha('Una')
+        r, hilo, _ = self._visitar(viva=True)
+        hilo.assert_called_once_with()
+        self._de_nuevo()
+        r, hilo, _ = self._visitar()
+        hilo.assert_not_called()
+
+    def test_apagada_o_sin_instagram_no_hace_nada(self):
+        self._ficha('Una')
+        with override_settings(IG_HISTORIA_DEL_DIA_SOLA=False):
+            r, hilo, _ = self._visitar()
+        hilo.assert_not_called()
+        self._de_nuevo()
+        with override_settings(IG_USER_ID='', IG_ACCESS_TOKEN=''):
+            r, hilo, _ = self._visitar()
+        hilo.assert_not_called()
+
+    def test_si_algo_falla_la_visita_sale_igual(self):
+        self._ficha('Una')
+        with mock.patch.object(HistoriaDiaria.objects, 'filter', side_effect=RuntimeError('base caída')):
+            r, hilo, _ = self._visitar(con_error=True)
+        self.assertEqual(r.status_code, 200)
+        hilo.assert_not_called()
