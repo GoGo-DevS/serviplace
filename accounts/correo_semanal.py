@@ -282,6 +282,9 @@ def contexto(plan, lunes):
         'cambio_visitas': plan.visitas - plan.visitas_antes, 'cambio_clics': plan.clics - plan.clics_antes,
         'url_panel': settings.SITE_URL + reverse('accounts:dashboard'),
         'url_baja': url_baja(plan.user), 'sitio': settings.SITE_URL,
+        # PNG y ruta sin hash: los correos no muestran SVG, y el correo de hoy
+        # se sigue abriendo después de un deploy que cambie el hash.
+        'logo': settings.SITE_URL + '/static/img/marca/serviplace-logo-horizontal.png',
     }
 
 

@@ -1,15 +1,18 @@
 <!DOCTYPE html>
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% if mensual %}Una idea para tu ficha{% else %}Tu semana en ServiPlace{% endif %}</title></head>
-<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#1b1f24">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7">
+{% comment %}17-12-2026 — Diseño A (cabecera de marca), elegido por Diego entre las propuestas de GPT.
+Solo tablas y estilos en línea: Gmail y Outlook no leen hojas de estilo ni SVG.{% endcomment %}
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#1b1f24">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9">
 <tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px">
-  <tr><td style="padding:24px 28px 8px;font-size:20px;font-weight:bold;color:#1b1f24">Servi<span style="color:#06b6d4">Place</span></td></tr>
-  <tr><td style="padding:8px 28px 0;font-size:16px;line-height:1.5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
+  <tr><td style="padding:20px 28px 14px"><a href="{{ sitio }}"><img src="{{ logo }}" width="170" alt="ServiPlace" style="display:block;width:170px;height:auto;border:0"></a></td></tr>
+  <tr><td style="background:#0e7490;padding:12px 28px;color:#ffffff;font-size:15px;font-weight:bold">{% if mensual %}Una idea para tu ficha{% else %}Tu semana en ServiPlace{% endif %}</td></tr>
+  <tr><td style="padding:22px 28px 0;font-size:16px;line-height:1.5">
     <p style="margin:0 0 14px">{{ saludo }}, cómo estás.</p>
     {% if mensual %}
-    <p style="margin:0 0 14px">Este último mes {% if varias %}tus fichas no tuvieron{% else %}<b>{{ plan.fichas.0.business_name }}</b> no tuvo{% endif %} visitas en ServiPlace. Lo que más ayuda es mostrarla donde ya te conocen.</p>
+    <p style="margin:0 0 6px">Este último mes {% if varias %}tus fichas no tuvieron{% else %}<b>{{ plan.fichas.0.business_name }}</b> no tuvo{% endif %} visitas en ServiPlace. Lo que más ayuda es mostrarla donde ya te conocen.</p>
   </td></tr>
     {% else %}
     <p style="margin:0 0 14px">{% if varias %}Así les fue a tus fichas{% else %}Así le fue a <b>{{ plan.fichas.0.business_name }}</b>{% endif %} en ServiPlace la semana {{ semana }}:</p>
@@ -17,47 +20,62 @@
   <tr><td style="padding:0 28px">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
       <tr>
-        <td width="50%" style="padding:14px;background:#ecfeff;border-radius:10px 0 0 10px">
-          <div style="font-size:30px;font-weight:bold">{{ plan.visitas }}</div>
-          <div style="font-size:14px;color:#5a6068">visita{{ plan.visitas|pluralize }} a {% if varias %}tus fichas{% else %}tu ficha{% endif %}</div>
+        <td width="49%" valign="top" style="padding:16px;background:#ecfeff;border:1px solid #cffafe;border-radius:14px">
+          <div style="font-size:34px;font-weight:bold;color:#155e75;line-height:1">{{ plan.visitas }}</div>
+          <div style="font-size:15px;font-weight:bold;margin-top:6px">visita{{ plan.visitas|pluralize }} a {% if varias %}tus fichas{% else %}tu ficha{% endif %}</div>
           <div style="font-size:13px;color:#5a6068;margin-top:4px">La semana anterior: {{ plan.visitas_antes }}</div>
         </td>
-        <td width="50%" style="padding:14px;background:#ecfdf3;border-radius:0 10px 10px 0">
-          <div style="font-size:30px;font-weight:bold;color:#0f7a40">{{ plan.clics }}</div>
-          <div style="font-size:14px;color:#5a6068">clic{{ plan.clics|pluralize }} a tu WhatsApp</div>
+        <td width="2%"></td>
+        <td width="49%" valign="top" style="padding:16px;background:#ecfdf3;border:1px solid #dcefe2;border-radius:14px">
+          <div style="font-size:34px;font-weight:bold;color:#0f7a40;line-height:1">{{ plan.clics }}</div>
+          <div style="font-size:15px;font-weight:bold;margin-top:6px">clic{{ plan.clics|pluralize }} a tu WhatsApp</div>
           <div style="font-size:13px;color:#5a6068;margin-top:4px">La semana anterior: {{ plan.clics_antes }}</div>
         </td>
       </tr>
     </table>
     {% if varias %}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;font-size:14px">
-      {% for d in plan.detalle %}<tr><td style="padding:6px 0;border-bottom:1px solid #eceef1">{{ d.ficha.business_name }}</td><td align="right" style="padding:6px 0;border-bottom:1px solid #eceef1;color:#5a6068">{{ d.visitas }} visita{{ d.visitas|pluralize }} · {{ d.clics }} clic{{ d.clics|pluralize }}</td></tr>{% endfor %}
+      {% for d in plan.detalle %}<tr><td style="padding:6px 0;border-bottom:1px solid #eef2f6">{{ d.ficha.business_name }}</td><td align="right" style="padding:6px 0;border-bottom:1px solid #eef2f6;color:#5a6068">{{ d.visitas }} visita{{ d.visitas|pluralize }} · {{ d.clics }} clic{{ d.clics|pluralize }}</td></tr>{% endfor %}
     </table>
     {% endif %}
     <p style="margin:12px 0 0;font-size:13px;color:#5a6068;line-height:1.5">Contamos personas: si alguien abre una ficha cinco veces el mismo día, cuenta una. Las visitas son anónimas: no sabemos quién fue.</p>
   </td></tr>
     {% endif %}
-  <tr><td style="padding:18px 28px 0;font-size:16px;line-height:1.5">
-    <p style="margin:0 0 8px;font-weight:bold">Súbela a tu historia de Instagram</p>
-    <p style="margin:0 0 12px;font-size:15px">1. Baja la imagen de tu ficha.<br>2. Súbela a tu historia y pega tu link con el sticker de enlace: quien la ve llega directo a tu ficha.<br>3. Etiquétanos <b>@serviplace.cl</b> y la compartimos en la nuestra.</p>
-    {% for h in historias %}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px">
-      <tr>
-        <td width="96" valign="top"><a href="{{ h.imagen }}"><img src="{{ h.imagen }}" width="90" alt="{{ h.nombre }} lista para tu historia" style="display:block;width:90px;border-radius:8px;border:1px solid #eceef1"></a></td>
-        <td valign="top" style="padding-left:12px;font-size:14px;line-height:1.5">
-          {% if varias %}<div style="font-weight:bold;margin-bottom:6px">{{ h.nombre }}</div>{% endif %}
-          <a href="{{ h.imagen }}" style="display:inline-block;background:#1b1f24;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 16px;border-radius:10px">Bajar mi imagen para la historia</a>
-          <div style="margin-top:8px;color:#5a6068">Link para el sticker:<br><a href="{{ h.enlace }}" style="color:#0e7490;word-break:break-all">{{ h.enlace }}</a></div>
-        </td>
-      </tr>
+  <tr><td style="padding:20px 28px 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #0e7490;border-radius:14px;overflow:hidden">
+      <tr><td style="background:#0e7490;padding:12px 18px;color:#ffffff;font-size:19px;font-weight:bold">Súbela a tu historia de Instagram</td></tr>
+      <tr><td style="padding:16px 18px 6px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.45">
+          <tr><td width="30" valign="top" style="padding:0 0 10px"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;background:#06b6d4;color:#ffffff;font-size:13px;font-weight:bold;text-align:center">1</div></td><td valign="top" style="padding:1px 0 10px">Baja la imagen de tu ficha.</td></tr>
+          <tr><td width="30" valign="top" style="padding:0 0 10px"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;background:#06b6d4;color:#ffffff;font-size:13px;font-weight:bold;text-align:center">2</div></td><td valign="top" style="padding:1px 0 10px">Súbela a tu historia y pega tu link con el sticker de enlace: quien la ve llega directo a tu ficha.</td></tr>
+          <tr><td width="30" valign="top" style="padding:0 0 10px"><div style="width:22px;height:22px;line-height:22px;border-radius:11px;background:#06b6d4;color:#ffffff;font-size:13px;font-weight:bold;text-align:center">3</div></td><td valign="top" style="padding:1px 0 10px">Etiquétanos <b style="color:#0e7490">@serviplace.cl</b> y la compartimos en la nuestra.</td></tr>
+        </table>
+      </td></tr>
+      {% for h in historias %}
+      <tr><td style="padding:4px 18px 16px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td width="100" valign="top"><a href="{{ h.imagen }}"><img src="{{ h.imagen }}" width="92" alt="{{ h.nombre }} lista para tu historia" style="display:block;width:92px;border-radius:10px;border:1px solid #e5e7eb"></a></td>
+            <td valign="top" style="padding-left:14px;font-size:14px;line-height:1.5">
+              {% if varias %}<div style="font-weight:bold;margin-bottom:8px">{{ h.nombre }}</div>{% endif %}
+              <a href="{{ h.imagen }}" style="display:inline-block;background:#0e7490;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:13px 18px;border-radius:10px">Bajar mi imagen para la historia</a>
+              <div style="margin-top:10px;color:#5a6068">Link para el sticker:<br><a href="{{ h.enlace }}" style="color:#0e7490;word-break:break-all">{{ h.enlace }}</a></div>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+      {% endfor %}
     </table>
-    {% endfor %}
   </td></tr>
   {% if accion %}
-  <tr><td style="padding:10px 28px 0;font-size:16px;line-height:1.5">
-    <p style="margin:0 0 8px;font-weight:bold">Y algo que le falta a {% if varias %}tus fichas{% else %}tu ficha{% endif %}</p>
-    <p style="margin:0 0 16px">{{ accion.texto }}</p>
-    <a href="{{ accion.url }}" style="display:inline-block;background:#1b1f24;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">{{ accion.boton }}</a>
+  <tr><td style="padding:16px 28px 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;border-radius:14px">
+      <tr><td style="padding:16px 18px;font-size:15px;line-height:1.5">
+        <p style="margin:0 0 6px;font-size:16px;font-weight:bold">Y algo que le falta a {% if varias %}tus fichas{% else %}tu ficha{% endif %}</p>
+        <p style="margin:0 0 14px">{{ accion.texto }}</p>
+        <a href="{{ accion.url }}" style="display:inline-block;background:#155e75;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:10px">{{ accion.boton }}</a>
+      </td></tr>
+    </table>
   </td></tr>
   {% endif %}
   <tr><td style="padding:22px 28px 24px;font-size:15px;line-height:1.5">

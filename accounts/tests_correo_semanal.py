@@ -476,6 +476,7 @@ class LasHistorias(Base):
             self.assertIn('@serviplace.cl', cuerpo)
         self.assertIn(f'<img src="{imagen.replace("&", "&amp;")}"', html)
         self.assertIn('Y algo que le falta a tu ficha', texto)  # además, confirmar su WhatsApp
+        self.assertIn('<img src="https://serviplace.cl/static/img/marca/serviplace-logo-horizontal.png"', html)
 
     def test_con_varias_fichas_va_la_de_cada_una(self):
         otra = self.crear_ficha(self.juan, 'Juan Soldaduras', 'Juan Pérez')
