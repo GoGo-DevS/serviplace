@@ -1,9 +1,6 @@
 {% autoescape off %}{{ saludo }}, cómo estás.
 {% if mensual %}
-Este último mes {% if varias %}tus fichas no tuvieron{% else %}{{ plan.fichas.0.business_name }} no tuvo{% endif %} visitas en ServiPlace. Hay una cosa que ayuda a que te encuentren:
-
-{{ plan.accion.texto }}
-{{ plan.accion.url }}
+Este último mes {% if varias %}tus fichas no tuvieron{% else %}{{ plan.fichas.0.business_name }} no tuvo{% endif %} visitas en ServiPlace. Lo que más ayuda es mostrarla donde ya te conocen.
 {% else %}
 {% if varias %}Así les fue a tus fichas{% else %}Así le fue a {{ plan.fichas.0.business_name }}{% endif %} en ServiPlace la semana {{ semana }}:
 
@@ -13,10 +10,19 @@ Clics a tu WhatsApp: {{ plan.clics }} (la semana anterior: {{ plan.clics_antes }
 - {{ d.ficha.business_name }}: {{ d.visitas }} visita{{ d.visitas|pluralize }} y {{ d.clics }} clic{{ d.clics|pluralize }}{% endfor %}
 {% endif %}
 Contamos personas: si alguien abre una ficha cinco veces el mismo día, cuenta una. Las visitas son anónimas: no sabemos quién fue.
-
-Para que te encuentren más:
-{{ plan.accion.texto }}
-{{ plan.accion.url }}
+{% endif %}
+Súbela a tu historia de Instagram:
+1. Baja la imagen de tu ficha.
+2. Súbela a tu historia y pega tu link con el sticker de enlace: quien la ve llega directo a tu ficha.
+3. Etiquétanos @serviplace.cl y la compartimos en la nuestra.
+{% for h in historias %}{% if varias %}
+{{ h.nombre }}{% endif %}
+Imagen: {{ h.imagen }}
+Link para el sticker: {{ h.enlace }}
+{% endfor %}{% if accion %}
+Y algo que le falta a {% if varias %}tus fichas{% else %}tu ficha{% endif %}:
+{{ accion.texto }}
+{{ accion.url }}
 {% endif %}
 Tus números de cada semana también están en tu panel:
 {{ url_panel }}

@@ -13,7 +13,7 @@
 <section class="container py-4">
   <div class="metricas-diagnostico" data-correo-listo="{{ listo|yesno:'si,no' }}">
     {% if listo %}
-      <p class="mb-0"><b>Prendido.</b> Sale solo cada lunes desde las 09:00 (si el sitio no tuvo visitas, martes o miércoles), de a 40 por pasada. Remitente: {{ remitente }}.</p>
+      <p class="mb-0"><b>Prendido.</b> Sale solo cada lunes desde las 09:00 (si el sitio no tuvo visitas, de martes a jueves), de a 40 por pasada. Remitente: {{ remitente }}.</p>
     {% else %}
       <p class="mb-0"><b>Apagado: no sale ningún correo.</b>
       {% if not con_servidor %}Falta el servicio de correo: EMAIL_HOST, EMAIL_HOST_USER y EMAIL_HOST_PASSWORD de Brevo en Render.{% endif %}

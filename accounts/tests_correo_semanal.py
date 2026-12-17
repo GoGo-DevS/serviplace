@@ -364,7 +364,8 @@ class ElDisparador(Base):
         zona = timezone.get_current_timezone()
         lunes = datetime(2026, 12, 21, tzinfo=zona)
         casos = [(lunes.replace(hour=8, minute=59), False), (lunes.replace(hour=9), True),
-                 (lunes.replace(day=23, hour=20, minute=59), True), (lunes.replace(day=24, hour=10), False),
+                 (lunes.replace(day=23, hour=20, minute=59), True), (lunes.replace(day=24, hour=10), True),
+                 (lunes.replace(day=25, hour=10), False),
                  (lunes.replace(hour=21), False)]
         for momento, toca in casos:
             self.assertEqual(correo_semanal.toca_enviar(momento), toca, momento)
@@ -451,6 +452,56 @@ class ElTexto(Base):
         self.a_la_semana_pasada()
         correo_semanal.enviar_pendientes()
         self.assertTrue(mail.outbox[0].body.startswith('Hola, cómo estás.'))
+
+
+class LasHistorias(Base):
+    """17-12-2026 — Diego: la idea es que suban su ficha a sus historias de
+    Instagram y así ganen visitas. Va en todos los correos, con la imagen y el
+    link del sticker de CADA ficha."""
+
+    def _correo(self):
+        correo_semanal.enviar_pendientes()
+        [correo] = self.correos_para(self.juan)
+        return correo.body, correo.alternatives[0][0]
+
+    def test_cada_correo_trae_la_imagen_y_el_link_del_sticker(self):
+        self.visitar(self.ficha)
+        self.a_la_semana_pasada()
+        texto, html = self._correo()
+        imagen = 'https://serviplace.cl' + self.ficha.url_historia
+        for cuerpo in (texto, html.replace('&amp;', '&')):
+            self.assertIn('Súbela a tu historia de Instagram', cuerpo)
+            self.assertIn(imagen, cuerpo)
+            self.assertIn(self.ficha.enlace_historia, cuerpo)
+            self.assertIn('@serviplace.cl', cuerpo)
+        self.assertIn(f'<img src="{imagen.replace("&", "&amp;")}"', html)
+        self.assertIn('Y algo que le falta a tu ficha', texto)  # además, confirmar su WhatsApp
+
+    def test_con_varias_fichas_va_la_de_cada_una(self):
+        otra = self.crear_ficha(self.juan, 'Juan Soldaduras', 'Juan Pérez')
+        self.visitar(self.ficha)
+        self.a_la_semana_pasada()
+        texto, html = self._correo()
+        for f in (self.ficha, otra):
+            self.assertIn(f.enlace_historia, texto)
+            self.assertIn('https://serviplace.cl' + f.url_historia, texto)
+
+    def test_si_lo_unico_que_falta_es_la_historia_no_se_repite(self):
+        Provider.objects.filter(pk=self.ficha.pk).update(
+            whatsapp_confirmado_en=timezone.now(), historia_ig_autorizada=True)
+        ProviderImage.objects.create(provider=self.ficha, image='providers/trabajo.webp')
+        self.visitar(self.ficha)
+        self.a_la_semana_pasada()
+        texto, html = self._correo()
+        self.assertEqual(html.count('Bajar mi imagen para la historia'), 1)
+        self.assertNotIn('Y algo que le falta', texto + html)
+
+    def test_el_del_mes_en_cero_tambien(self):
+        self.visitar(self.ficha)
+        self.a_la_semana_pasada(dias=40)
+        texto, html = self._correo()
+        self.assertIn('Lo que más ayuda es mostrarla donde ya te conocen', texto)
+        self.assertIn(self.ficha.enlace_historia, texto)
 
 
 class ElEnsayo(Base):

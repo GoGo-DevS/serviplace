@@ -46,7 +46,9 @@ logger = logging.getLogger(__name__)
 
 HORA = 9            # lunes desde las 09:00
 HORA_TOPE = 21      # nadie recibe correos de madrugada
-DIAS_PARA_PONERSE_AL_DIA = 3  # si el sitio no tuvo visitas el lunes, sale martes o miércoles
+# Si el sitio no tuvo visitas el lunes, sale de martes a jueves. Hasta el jueves
+# desde el 17-12-2026: el primer correo se prendió un jueves de madrugada.
+DIAS_PARA_PONERSE_AL_DIA = 4
 LOTE = 40           # correos por pasada: Brevo gratis permite 300 al día
 REVISAR_CADA = 10 * 60
 SAL_BAJA = 'correo-semanal-baja'
@@ -263,8 +265,18 @@ def asunto(plan):
     return texto
 
 
+def historias(fichas):
+    """Lo que necesita para subir cada ficha a su historia: la imagen y el link del sticker."""
+    return [{'nombre': f.business_name, 'imagen': settings.SITE_URL + f.url_historia,
+             'enlace': f.enlace_historia} for f in fichas]
+
+
 def contexto(plan, lunes):
+    # 17-12-2026 — Diego: la idea es que suban su ficha a sus historias. Va en
+    # todos los correos; si la acción sugerida era esa misma, no se repite.
+    accion = plan.accion if plan.accion and not plan.accion['url'].endswith(plan.fichas[0].url_historia) else None
     return {
+        'historias': historias(plan.fichas), 'accion': accion,
         'plan': plan, 'semana': texto_semana(lunes), 'saludo': f'Hola {plan.nombre}' if plan.nombre else 'Hola',
         'varias': len(plan.fichas) > 1, 'mensual': plan.tipo == ResumenSemanal.MENSUAL,
         'cambio_visitas': plan.visitas - plan.visitas_antes, 'cambio_clics': plan.clics - plan.clics_antes,
