@@ -8,6 +8,16 @@ app_name = 'accounts'
 urlpatterns = [
     path('cuenta/registro/', views.register, name='register'),
     path('cuenta/login/', views.LoginThrottledView.as_view(), name='login'),
+    path('cuenta/clave/olvide/', views.ClaveOlvidada.as_view(), name='clave_olvide'),
+    path('cuenta/clave/enviada/', auth_views.PasswordResetDoneView.as_view(
+        template_name='accounts/clave_enviada.html',
+        extra_context={'page_title': 'Revisa tu correo | ServiPlace', 'robots': 'noindex'}), name='clave_enviada'),
+    path('cuenta/clave/nueva/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(
+        template_name='accounts/clave_nueva.html', success_url='/cuenta/clave/lista/',
+        extra_context={'page_title': 'Tu contraseña nueva | ServiPlace', 'robots': 'noindex'}), name='clave_nueva'),
+    path('cuenta/clave/lista/', auth_views.PasswordResetCompleteView.as_view(
+        template_name='accounts/clave_lista.html',
+        extra_context={'page_title': 'Contraseña cambiada | ServiPlace', 'robots': 'noindex'}), name='clave_lista'),
     path('cuenta/logout/', auth_views.LogoutView.as_view(next_page='core:home'), name='logout'),
     path('cuenta/dashboard/', views.dashboard, name='dashboard'),
     path('cuenta/comprobaciones/', views.comprobaciones, name='comprobaciones'),

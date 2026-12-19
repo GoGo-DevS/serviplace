@@ -1,0 +1,9 @@
+{% autoescape off %}Hola, cómo estás.
+
+Pediste crear una contraseña nueva para tu cuenta de ServiPlace. Hazlo en este link:
+{{ sitio }}{% url 'accounts:clave_nueva' uidb64=uid token=token %}
+
+Sirve una sola vez. Si no lo pediste tú, ignora este correo: tu contraseña sigue igual.
+
+Equipo ServiPlace
+{% endautoescape %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="container py-5">
+  <div class="auth-card">
+    <h1 class="h3 mb-2">Listo, tu contraseña cambió</h1>
+    <p>Ya puedes entrar con tu correo y la contraseña nueva.</p>
+    <a class="btn btn-primary" href="{% url 'accounts:login' %}">Iniciar sesión</a>
+  </div>
+</section>
+{% endblock %}

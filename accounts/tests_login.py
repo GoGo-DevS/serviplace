@@ -57,8 +57,10 @@ class EntrarConUsuarioOCorreo(TestCase):
     def test_hay_como_recuperar_la_clave(self):
         html = self.client.get(reverse('accounts:login')).content.decode()
         self.assertIn('¿Olvidaste tu contraseña?', html)
-        self.assertIn('href="https://wa.me/56911112222?text=Hola%2C%20olvid%C3%A9%20mi%20contrase%C3%B1a', html)
+        # 19-12-2026: se recupera por correo; el WhatsApp queda en la página siguiente.
+        self.assertIn(f'href="{reverse("accounts:clave_olvide")}"', html)
 
     @override_settings(DEFAULT_CONTACT_WHATSAPP='')
     def test_sin_numero_no_queda_un_enlace_roto(self):
-        self.assertNotContains(self.client.get(reverse('accounts:login')), 'data-olvide-clave')
+        self.assertContains(self.client.get(reverse('accounts:login')), 'data-olvide-clave')
+        self.assertNotContains(self.client.get(reverse('accounts:clave_enviada')), 'wa.me/?')

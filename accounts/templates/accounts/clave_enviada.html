@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="container py-5">
+  <div class="auth-card">
+    <h1 class="h3 mb-2">Revisa tu correo</h1>
+    <p>Si ese correo tiene una cuenta en ServiPlace, te llegó un link para crear una contraseña nueva. Revisa también la carpeta de spam o promociones.</p>
+    {% if DEFAULT_CONTACT_WHATSAPP %}<p class="text-muted" style="font-size:.9rem">Si en unos minutos no te llega, <a href="https://wa.me/{{ DEFAULT_CONTACT_WHATSAPP }}?text={{ 'Hola, olvidé mi contraseña de ServiPlace y no me llega el correo. El correo de mi cuenta es: '|urlencode }}" target="_blank" rel="noopener">escríbenos por WhatsApp</a> y te ayudamos.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

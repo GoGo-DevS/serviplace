@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="container py-5">
+  <div class="auth-card">
+    {% if validlink %}
+      <h1 class="h3 mb-2">Crea tu contraseña nueva</h1>
+      <form method="post" novalidate data-un-envio>
+        {% csrf_token %}
+        {% for field in form %}<div class="mb-3">{% include "accounts/_campo.html" with campo=field %}</div>{% endfor %}
+        <button type="submit" class="btn btn-primary w-100 btn-lg mt-2" data-enviando="Guardando…">Guardar contraseña</button>
+      </form>
+    {% else %}
+      <h1 class="h3 mb-2">Este link ya no sirve</h1>
+      <p>Puede que ya lo hayas usado o que haya pasado mucho tiempo. Pide uno nuevo.</p>
+      <a class="btn btn-primary" href="{% url 'accounts:clave_olvide' %}">Pedir otro link</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

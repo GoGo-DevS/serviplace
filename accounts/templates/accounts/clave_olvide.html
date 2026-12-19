@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% comment %}19-12-2026 — Recuperar la contraseña por correo (accounts/views.py ClaveOlvidada).{% endcomment %}
+{% block content %}
+<section class="container py-5">
+  <div class="auth-card">
+    <h1 class="h3 mb-2">Recuperar tu contraseña</h1>
+    <p class="text-muted">Escribe el correo de tu cuenta y te mandamos un link para crear una contraseña nueva.</p>
+    <form method="post" novalidate data-un-envio>
+      {% csrf_token %}
+      {% for field in form %}<div class="mb-3">{% include "accounts/_campo.html" with campo=field %}</div>{% endfor %}
+      <button type="submit" class="btn btn-primary w-100 btn-lg mt-2" data-enviando="Enviando…">Mandarme el link</button>
+    </form>
+    <p class="text-center mt-3 mb-0" style="font-size:.88rem"><a href="{% url 'accounts:login' %}">Volver a iniciar sesión</a></p>
+  </div>
+</section>
+{% endblock %}

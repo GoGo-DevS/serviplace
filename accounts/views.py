@@ -4,11 +4,13 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import LoginView
+from django.core.cache import cache
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
@@ -206,6 +208,35 @@ def trabajo_respuesta(request, token, respuesta):
         'otras': [o for o in correo_semanal.opciones_trabajo(pk, lunes) if o['respuesta'] != respuesta],
         'page_title': 'Tu semana | ServiPlace', 'robots': 'noindex',
     })
+
+
+class ClaveOlvidada(auth_views.PasswordResetView):
+    """Recuperar la contraseña por correo (19-12-2026).
+
+    Hasta hoy se pedía por WhatsApp y Diego la cambiaba a mano en el admin
+    (login.html, 11-11-2026): el sitio no mandaba correos. Desde el 16-12 sí
+    (Brevo). Responde lo mismo exista o no el correo, para no revelar quién
+    tiene cuenta, y corta a LIMITE pedidos por IP y hora: cada correo gasta
+    del cupo diario de Brevo que comparte el resumen semanal."""
+    LIMITE = 5
+    template_name = 'accounts/clave_olvide.html'
+    email_template_name = 'accounts/correo/clave.txt'
+    subject_template_name = 'accounts/correo/clave_asunto.txt'
+    success_url = reverse_lazy('accounts:clave_enviada')
+    extra_context = {'page_title': 'Recuperar tu contraseña | ServiPlace', 'robots': 'noindex'}
+
+    @property
+    def extra_email_context(self):
+        # El link del correo sale de SITE_URL, no del Host que llega en la peticion.
+        return {'sitio': settings.SITE_URL}
+
+    def form_valid(self, form):
+        llave = f'clave-olvidada:{ip_cliente(self.request)}'
+        pedidos = cache.get(llave, 0)
+        if pedidos >= self.LIMITE:
+            return redirect(self.success_url)
+        cache.set(llave, pedidos + 1, 60 * 60)
+        return super().form_valid(form)
 
 
 @login_required
