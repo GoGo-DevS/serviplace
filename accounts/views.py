@@ -315,7 +315,10 @@ def provider_create(request):
 
 @login_required
 def provider_edit(request, slug):
-    provider = get_object_or_404(Provider, slug=slug, owner=request.user)
+    # 19-12-2026: el staff tambien entra, para arreglar fichas mal escritas
+    # (un nombre que es una frase entera, comas pegadas) sin pasar por el admin.
+    duenio = {} if request.user.is_staff else {'owner': request.user}
+    provider = get_object_or_404(Provider, slug=slug, **duenio)
     if request.method == 'POST':
         form = ProviderForm(request.POST, request.FILES, instance=provider)
         if form.is_valid():

@@ -235,3 +235,22 @@ class B5NadieEditaElPerfilDeOtro(Base):
     def test_un_anonimo_no_llega_a_la_edicion(self):
         r = self.client.get(reverse('accounts:provider_edit', args=[self.perfil.slug]))
         self.assertNotEqual(r.status_code, 200)
+
+    def test_el_staff_SI_puede_arreglarla_y_el_dueno_sigue_siendo_el_mismo(self):
+        """19-12-2026: Diego arregla fichas mal escritas sin pasar por el
+        admin. Que entre el staff no puede cambiar de duenio la ficha."""
+        staff = User.objects.create_user('diego', password='x', is_staff=True)
+        self.client.force_login(staff)
+        url = reverse('accounts:provider_edit', args=[self.perfil.slug])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url, {
+            'business_name': 'Gasfitería Arreglada', 'contact_name': 'Juan', 'category': self.categoria.pk,
+            'commune': self.comuna.pk, 'sector': 'Centro', 'phone': '+56 9 1111 2222',
+            'whatsapp_number': '+56 9 1111 2222', 'attends_home': 'on',
+            'short_description': 'Servicio.', 'description': 'Servicio.',
+            TIMESTAMP_FIELD: _sello_viejo(), HONEYPOT_FIELD: '',
+        })
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.business_name, 'Gasfitería Arreglada')
+        self.assertEqual(self.perfil.owner, self.dueno)
+        self.assertEqual(self.perfil.slug, 'gasfiteria-del-dueno')
