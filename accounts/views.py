@@ -25,7 +25,7 @@ from leads.registro import registrar
 from .cv import ACEPTA, CVIlegible, extraer_texto, proponer_perfil
 from .forms import LoginForm, ProviderForm, RegisterForm, formatear_telefono, MAX_FOTOS
 from . import correo_semanal
-from .models import LoginAttempt, ResumenSemanal, UserProfile
+from .models import LoginAttempt, ResumenSemanal, TrabajoReportado, UserProfile
 
 
 class LoginThrottledView(LoginView):
@@ -180,6 +180,31 @@ def correo_baja(request, token):
         UserProfile.objects.update_or_create(user=user, defaults={'correo_semanal': False})
     return render(request, 'accounts/correo_baja.html', {
         'hecho': hecho, 'page_title': 'Resumen semanal | ServiPlace', 'robots': 'noindex',
+    })
+
+
+@csrf_exempt  # viene de un correo, sin cookie: la llave es el link firmado
+@never_cache
+def trabajo_respuesta(request, token, respuesta):
+    """ "Te salió algún trabajo por ServiPlace?" con un toque (19-12-2026).
+
+    Abrir el link no guarda nada: la página se envía sola con JS. Así un
+    antivirus o el visor de Outlook, que abren todos los links del correo sin
+    ejecutar JS, no marcan las cuatro respuestas. Sin JS, queda el botón."""
+    datos = correo_semanal.de_token_trabajo(token)
+    textos = dict(TrabajoReportado.RESPUESTAS)
+    if datos is None or respuesta not in textos:
+        raise Http404
+    pk, lunes = datos
+    user = get_object_or_404(get_user_model(), pk=pk)
+    guardada = request.method == 'POST'
+    if guardada:
+        TrabajoReportado.objects.update_or_create(user=user, semana=lunes, defaults={'respuesta': respuesta})
+    return render(request, 'accounts/trabajo_respuesta.html', {
+        'guardada': guardada, 'respuesta': respuesta, 'texto': textos[respuesta],
+        'semana': correo_semanal.texto_semana(lunes),
+        'otras': [o for o in correo_semanal.opciones_trabajo(pk, lunes) if o['respuesta'] != respuesta],
+        'page_title': 'Tu semana | ServiPlace', 'robots': 'noindex',
     })
 
 

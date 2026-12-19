@@ -147,7 +147,7 @@ class PanelDeMetricas(Base):
         # 15 desde el 16-12-2026: los totales del período y del anterior salen en una
         # sola consulta, y las fichas con sus vistas y clics en otra (leads/numeros.py).
         # 16 desde el 16-12-2026 (tarde): +1 fija, "WhatsApp en serie".
-        with self.assertNumQueries(16) as pocos:
+        with self.assertNumQueries(17) as pocos:  # +1: Trabajos confirmados (19-12)
             self.client.get(reverse('core:metricas'))
         # Leído YA: cada petición siguiente limpia el registro de consultas.
         base = len(pocos.captured_queries)

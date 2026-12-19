@@ -29,7 +29,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts import correo_semanal
-from accounts.models import ResumenSemanal, UserProfile
+from accounts.models import ResumenSemanal, TrabajoReportado, UserProfile
 from directory.models import Category, Commune, Provider, ProviderImage, Region
 from leads.models import LeadEvent
 
@@ -210,6 +210,8 @@ class BajaConUnClic(Base):
         self.assertTrue(UserProfile.objects.get(user=self.juan).correo_semanal)
 
 
+# 19-12-2026 — Estas pruebas miran los números: corren con el correo "con números".
+@mock.patch('accounts.correo_semanal.MOSTRAR_NUMEROS', True)
 class LosMismosNumerosEnTodasPartes(Base):
     """C4 y C5."""
 
@@ -246,6 +248,8 @@ class LosMismosNumerosEnTodasPartes(Base):
         self.assertIn('Visitas a tu ficha: 2 (la semana anterior: 1)', mail.outbox[0].body)
 
 
+# 19-12-2026 — Estas pruebas miran los números: corren con el correo "con números".
+@mock.patch('accounts.correo_semanal.MOSTRAR_NUMEROS', True)
 class CadaUnoLoSuyo(Base):
     """C6 (G-02)."""
 
@@ -285,6 +289,8 @@ class CadaUnoLoSuyo(Base):
         self.assertEqual([m.to for m in mail.outbox], [['juan@example.cl']])
 
 
+# 19-12-2026 — Estas pruebas miran los números: corren con el correo "con números".
+@mock.patch('accounts.correo_semanal.MOSTRAR_NUMEROS', True)
 class LosClicsEnSerieNoCuentan(Base):
     """Quien toca WhatsApp en 6 fichas el mismo día es un robot (16-12-2026): no
     suma en el correo ni en "Tu semana", aunque solo UNA de esas fichas sea de
@@ -429,6 +435,8 @@ class LaAccionSugerida(Base):
         self.assertEqual(accion['url'], 'https://serviplace.cl' + f.url_historia)
 
 
+# 19-12-2026 — Estas pruebas miran los números: corren con el correo "con números".
+@mock.patch('accounts.correo_semanal.MOSTRAR_NUMEROS', True)
 class ElTexto(Base):
 
     def test_saluda_por_el_nombre_y_sin_signos_que_no_usamos(self):
@@ -505,6 +513,8 @@ class LasHistorias(Base):
         self.assertIn(self.ficha.enlace_historia, texto)
 
 
+# 19-12-2026 — Estas pruebas miran los números: corren con el correo "con números".
+@mock.patch('accounts.correo_semanal.MOSTRAR_NUMEROS', True)
 class ElEnsayo(Base):
     """Antes del primer envío real: a quién y con qué números, sin mandar ni escribir nada."""
 
@@ -540,3 +550,75 @@ class ElEnsayo(Base):
         with self.settings(CORREO_SEMANAL=False), self.assertRaises(CommandError):
             call_command('correo_semanal', '--enviar', stdout=StringIO())
         self.assertEqual(mail.outbox, [])
+
+
+class LaPreguntaDeTrabajos(Base):
+    """19-12-2026 — El correo va sin números (robots inflan las visitas) y pregunta
+    "Te salió algún trabajo por ServiPlace?" con cuatro botones firmados."""
+
+    def _correo(self):
+        self.visitar(self.ficha, clic=True)
+        self.a_la_semana_pasada()
+        correo_semanal.enviar_pendientes()
+        correo = self.correos_para(self.juan)[0]
+        return correo, correo.alternatives[0][0]
+
+    def test_el_correo_pregunta_y_no_muestra_numeros(self):
+        correo, html = self._correo()
+        self.assertEqual(correo.subject, 'Tu semana en ServiPlace: te salió algún trabajo?')
+        for texto in ('Sí, 1', 'Sí, 2 o más', 'Me escribieron, no se concretó', 'Nadie me escribió'):
+            self.assertIn(texto, correo.body)
+            self.assertIn(texto, html)
+        self.assertEqual(correo.body.count('https://serviplace.cl/cuenta/trabajo/'), 4)
+        self.assertNotIn('clic a tu WhatsApp', html)
+        self.assertNotIn('Visitas a tu ficha', correo.body)
+        for signo in ('¿', '«', '»'):
+            self.assertNotIn(signo, correo.body + correo.subject + html)
+
+    def _url(self, clave):
+        lunes, _, _ = correo_semanal.semana_cerrada()
+        return next(o['url'] for o in correo_semanal.opciones_trabajo(self.juan.pk, lunes)
+                    if o['respuesta'] == clave).replace('https://serviplace.cl', '')
+
+    def test_abrir_el_link_no_guarda_nada_y_el_boton_si(self):
+        """Un antivirus que abre los cuatro links no puede marcar las cuatro respuestas."""
+        for clave, _ in TrabajoReportado.RESPUESTAS:
+            self.assertEqual(Client().get(self._url(clave)).status_code, 200)
+        self.assertFalse(TrabajoReportado.objects.exists())
+        r = Client(enforce_csrf_checks=True).post(self._url(TrabajoReportado.UNO))
+        self.assertContains(r, 'quedó anotado')
+        t = TrabajoReportado.objects.get()
+        self.assertEqual((t.user, t.respuesta), (self.juan, TrabajoReportado.UNO))
+
+    def test_volver_a_tocar_cambia_la_respuesta_no_suma_otra(self):
+        Client().post(self._url(TrabajoReportado.NADIE))
+        Client().post(self._url(TrabajoReportado.VARIOS))
+        self.assertEqual(TrabajoReportado.objects.get().respuesta, TrabajoReportado.VARIOS)
+
+    def test_un_link_alterado_o_una_respuesta_inventada_no_guardan(self):
+        url = self._url(TrabajoReportado.UNO)
+        otro = url.replace(f'/{self.juan.pk}.', f'/{self.juan.pk + 1}.')
+        self.assertEqual(Client().post(otro).status_code, 404)
+        self.assertEqual(Client().post(url.replace('/uno/', '/cien/')).status_code, 404)
+        self.assertFalse(TrabajoReportado.objects.exists())
+
+    def test_el_panel_pregunta_lo_mismo_y_muestra_lo_respondido(self):
+        Client().post(self._url(TrabajoReportado.VARIOS))
+        self.client.force_login(self.juan)
+        r = self.client.get(reverse('accounts:dashboard'))
+        self.assertContains(r, 'Te salió algún trabajo por ServiPlace')
+        self.assertContains(r, 'Respondiste: <b>Sí, 2 o más</b>')
+        self.assertNotContains(r, 'data-tu-semana="visitas"')
+
+    def test_metricas_suma_los_trabajos_confirmados(self):
+        otro = User.objects.create_user('pedro', email='pedro@example.cl', password=CLAVE)
+        lunes, _, _ = correo_semanal.semana_cerrada()
+        TrabajoReportado.objects.create(user=self.juan, semana=lunes, respuesta=TrabajoReportado.VARIOS)
+        TrabajoReportado.objects.create(user=otro, semana=lunes, respuesta=TrabajoReportado.UNO)
+        staff = User.objects.create_user('diego', password=CLAVE, is_staff=True)
+        self.client.force_login(staff)
+        bloques = self.client.get('/cuenta/metricas/').context['bloques']
+        filas = {f['nombre']: f['valor'] for f in bloques[0]['filas']}
+        self.assertEqual(bloques[0]['titulo'], 'Trabajos')
+        self.assertEqual(filas['Trabajos confirmados'], 3)
+        self.assertEqual(filas['Respondieron'], 2)

@@ -125,3 +125,41 @@ class ResumenSemanal(models.Model):
         ahora = ahora or timezone.now()
         return (self.enviado_en is None and self.enviando_desde is not None
                 and ahora - self.enviando_desde < self.ENVIANDO_MAXIMO)
+
+
+class TrabajoReportado(models.Model):
+    """La respuesta a "Te salió algún trabajo por ServiPlace?" (19-12-2026).
+
+    Los chats de WhatsApp no se ven: el único que sabe si una visita terminó en
+    una pega es el profesional. Se le pregunta en el correo del lunes y en "Tu
+    semana" del panel, con un toque y sin iniciar sesión (link firmado,
+    accounts/correo_semanal.py). Una fila por persona y semana: si vuelve a
+    tocar, se cambia la respuesta, no se suma otra.
+    """
+    UNO = 'uno'
+    VARIOS = 'varios'
+    NO_SE_CONCRETO = 'no_concreto'
+    NADIE = 'nadie'
+    RESPUESTAS = [
+        (UNO, 'Sí, 1'),
+        (VARIOS, 'Sí, 2 o más'),
+        (NO_SE_CONCRETO, 'Me escribieron, no se concretó'),
+        (NADIE, 'Nadie me escribió'),
+    ]
+    # "2 o más" se cuenta como 2: es el piso, no un promedio inventado.
+    TRABAJOS = {UNO: 1, VARIOS: 2}
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='trabajos_reportados')
+    semana = models.DateField(help_text='Lunes de la semana por la que se pregunta.')
+    respuesta = models.CharField(max_length=12, choices=RESPUESTAS)
+    creada = models.DateTimeField(auto_now_add=True)
+    actualizada = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('-semana', 'user_id')
+        constraints = [models.UniqueConstraint(fields=['user', 'semana'], name='un_trabajo_reportado_por_semana')]
+        verbose_name = 'trabajo reportado'
+        verbose_name_plural = 'trabajos reportados'
+
+    def __str__(self):
+        return f'{self.user} · semana del {self.semana:%d-%m-%Y}: {self.get_respuesta_display()}'

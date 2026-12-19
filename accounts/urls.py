@@ -15,6 +15,7 @@ urlpatterns = [
     path('cuenta/correo-semanal/', views.correo_semanal_ensayo, name='correo_semanal'),
     path('cuenta/correo-semanal/preferencia/', views.correo_preferencia, name='correo_preferencia'),
     path('cuenta/correo-semanal/baja/<str:token>/', views.correo_baja, name='correo_baja'),
+    path('cuenta/trabajo/<str:token>/<str:respuesta>/', views.trabajo_respuesta, name='trabajo_respuesta'),
     path('cuenta/publicar/', views.provider_create, name='provider_create'),
     path('cuenta/publicar/leer-cv/', views.leer_cv, name='leer_cv'),
     path('cuenta/mi-perfil/<slug:slug>/editar/', views.provider_edit, name='provider_edit'),

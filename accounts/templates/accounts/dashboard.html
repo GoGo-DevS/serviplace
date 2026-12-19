@@ -48,6 +48,15 @@
       <h2 class="h5 mb-0">Tu semana</h2>
       <span class="text-muted" style="font-size:.85rem">{{ tu_semana.semana }}</span>
     </div>
+    {% comment %}19-12-2026 — Sin números mientras se cuentan robots (accounts/correo_semanal.py MOSTRAR_NUMEROS).{% endcomment %}
+    <div class="mb-3" data-tu-semana="trabajo">
+      <p class="mb-2" style="font-weight:600">Te salió algún trabajo por ServiPlace la semana {{ tu_semana.semana }}?</p>
+      {% if tu_semana.respondio %}<p class="mb-2 text-muted" style="font-size:.88rem">Respondiste: <b>{{ tu_semana.respondio.get_respuesta_display }}</b>. Puedes cambiarlo:</p>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        {% for o in tu_semana.trabajo %}<a class="btn btn-sm {% if forloop.counter <= 2 %}btn-success{% else %}btn-outline-secondary{% endif %}" href="{{ o.url }}">{{ o.texto }}</a>{% endfor %}
+      </div>
+    </div>
+    {% if tu_semana.numeros %}
     <div class="row g-3 mb-2">
       <div class="col-6">
         <strong style="font-size:1.6rem" data-tu-semana="visitas">{{ tu_semana.visitas }}</strong>
@@ -61,6 +70,7 @@
       </div>
     </div>
     <p class="text-muted mb-2" style="font-size:.82rem">Contamos personas: si alguien abre una ficha cinco veces el mismo día, cuenta una. Las visitas son anónimas.</p>
+    {% endif %}
     {% if tu_semana.accion %}<p class="mb-2" style="font-size:.9rem"><b>Para que te encuentren más:</b> {{ tu_semana.accion.texto }} <a href="{{ tu_semana.accion.url }}"{% if 'wa.me' in tu_semana.accion.url %} target="_blank" rel="noopener"{% endif %}>{{ tu_semana.accion.boton }} →</a></p>{% endif %}
     <form method="post" action="{% url 'accounts:correo_preferencia' %}" class="d-flex flex-wrap align-items-center gap-2" style="font-size:.85rem">
       {% csrf_token %}

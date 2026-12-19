@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% comment %}19-12-2026 — "Te salió algún trabajo por ServiPlace?" con un toque desde el correo o el panel
+(accounts/views.py trabajo_respuesta). Sin JS no se guarda solo: queda el botón.{% endcomment %}
+{% block content %}
+<section class="container py-5" style="max-width:560px">
+  {% if guardada %}
+    <h1 class="h3 mb-3">Gracias, quedó anotado</h1>
+    <p>La semana {{ semana }}: <b>{{ texto }}</b>.</p>
+    {% if respuesta == 'uno' or respuesta == 'varios' %}
+      <p>Qué buena noticia. Esto nos dice que ServiPlace sirve de verdad, y nos ayuda a mostrarte a más gente.</p>
+    {% else %}
+      <p>Nos sirve igual: así sabemos qué mejorar. Lo que más ayuda es subir tu ficha a tu historia de Instagram, donde ya te conocen.</p>
+    {% endif %}
+    <p class="mb-1" style="font-size:.9rem">Si te equivocaste de botón:</p>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+      {% for o in otras %}<a class="btn btn-outline-secondary btn-sm" href="{{ o.url }}">{{ o.texto }}</a>{% endfor %}
+    </div>
+    <a class="btn btn-primary" href="{% url 'accounts:dashboard' %}">Ir a mi panel</a>
+  {% else %}
+    <h1 class="h3 mb-3">Te salió algún trabajo por ServiPlace?</h1>
+    <p>La semana {{ semana }}.</p>
+    <form method="post" id="trabajo-form">
+      <button type="submit" class="btn btn-primary">Confirmar: {{ texto }}</button>
+    </form>
+    <script>document.getElementById('trabajo-form').submit();</script>
+  {% endif %}
+</section>
+{% endblock %}

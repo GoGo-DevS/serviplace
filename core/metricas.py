@@ -17,7 +17,7 @@ from django.http import Http404
 from django.shortcuts import render
 from django.utils import timezone
 
-from accounts.models import UserProfile
+from accounts.models import TrabajoReportado, UserProfile
 from directory.models import Category, Commune, Provider
 from leads.models import LeadEvent
 from leads.numeros import SERIE_MINIMO, en_serie as visitantes_en_serie, personas, por_ficha, sumar
@@ -242,9 +242,25 @@ def metricas(request):
               que='Les falta cómo atienden, una descripción de más de 60 letras o su título (si no es un oficio).'),
     ]
 
+    # 19-12-2026 — Lo que de verdad importa: lo que responde el profesional a
+    # "Te salió algún trabajo por ServiPlace?" (correo del lunes y su panel).
+    respuestas = dict(TrabajoReportado.objects.filter(semana__gte=timezone.localdate(desde))
+                      .order_by().values_list('respuesta').annotate(n=Count('id')))
+    trabajos = sum(n * TrabajoReportado.TRABAJOS.get(r, 0) for r, n in respuestas.items())
+    trabajos_filas = [
+        _fila('Trabajos confirmados', trabajos,
+              que='Lo que dicen los profesionales: "Sí, 1" suma uno y "Sí, 2 o más" suma dos (el piso). '
+                  'Es la métrica que importa: un clic no es una pega.'),
+        _fila('Respondieron', sum(respuestas.values()),
+              que='Profesionales que tocaron una respuesta, una por semana.',
+              extra=' · '.join(f'{texto}: {respuestas.get(clave, 0)}'
+                               for clave, texto in TrabajoReportado.RESPUESTAS)),
+    ]
+
     contexto = {
         'dias': dias, 'periodos': PERIODOS,
         'bloques': [
+            {'titulo': 'Trabajos', 'cuando': f'{dias} días', 'filas': trabajos_filas},
             {'titulo': 'Oferta', 'cuando': 'hoy', 'filas': oferta_filas,
              'nota': ' · '.join(f"{g['nombre']}: {g['n']}" for g in grupos)},
             {'titulo': 'Demanda', 'cuando': f'{dias} días', 'filas': demanda},

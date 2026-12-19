@@ -40,7 +40,7 @@ from django.utils import timezone
 from directory.models import Provider
 from leads.numeros import por_ficha, sumar
 
-from .models import ResumenSemanal
+from .models import ResumenSemanal, TrabajoReportado
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +52,13 @@ DIAS_PARA_PONERSE_AL_DIA = 4
 LOTE = 40           # correos por pasada: Brevo gratis permite 300 al día
 REVISAR_CADA = 10 * 60
 SAL_BAJA = 'correo-semanal-baja'
+SAL_TRABAJO = 'correo-semanal-trabajo'
+# 19-12-2026 — Diego: el correo va SIN visitas ni clics. GA4 ve unas 7 veces
+# menos que nuestro conteo: robots sin JS con agente de navegador pasan el
+# filtro de leads/registro.py (diagnóstico de la sesión AGENTE SEO). Vuelven
+# cuando haya 2 semanas contadas solo con lo que confirma el navegador. Mientras,
+# el correo pregunta lo que de verdad importa: si salió algún trabajo.
+MOSTRAR_NUMEROS = False
 MESES = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
          'septiembre', 'octubre', 'noviembre', 'diciembre')
 
@@ -102,6 +109,29 @@ def usuario_de_token(token):
 
 def url_baja(user):
     return settings.SITE_URL + reverse('accounts:correo_baja', args=[token_baja(user)])
+
+
+# ---- "Te salió algún trabajo?" con un toque ------------------------------
+
+def token_trabajo(user_id, lunes):
+    return signing.Signer(salt=SAL_TRABAJO).sign(f'{user_id}.{lunes.isoformat()}')
+
+
+def de_token_trabajo(token):
+    """(pk del usuario, lunes), o None si el link fue alterado."""
+    try:
+        pk, fecha = signing.Signer(salt=SAL_TRABAJO).unsign(token).split('.')
+        return int(pk), datetime.strptime(fecha, '%Y-%m-%d').date()
+    except (signing.BadSignature, ValueError):
+        return None
+
+
+def opciones_trabajo(user_id, lunes):
+    """Los cuatro botones, cada uno con su link firmado. Sirve sin iniciar sesión."""
+    token = token_trabajo(user_id, lunes)
+    return [{'respuesta': clave, 'texto': texto,
+             'url': settings.SITE_URL + reverse('accounts:trabajo_respuesta', args=[token, clave])}
+            for clave, texto in TrabajoReportado.RESPUESTAS]
 
 
 # ---- Qué se le dice a cada uno ------------------------------------------
@@ -249,7 +279,11 @@ def numeros_de(fichas, hoy=None):
     """El cuadro "Tu semana" del panel del profesional: lo mismo que dice su correo (C4)."""
     lunes, desde, hasta = semana_cerrada(hoy)
     filas = por_ficha(desde, hasta, antes_desde=desde - timedelta(days=7), providers=[f.pk for f in fichas])
+    dueno = fichas[0].owner_id if fichas else None
+    respondio = (TrabajoReportado.objects.filter(user_id=dueno, semana=lunes).first() if dueno else None)
     return {'semana': texto_semana(lunes), 'accion': accion_sugerida(fichas) if fichas else None,
+            'numeros': MOSTRAR_NUMEROS, 'respondio': respondio,
+            'trabajo': opciones_trabajo(dueno, lunes) if dueno else [],
             **sumar(filas.values(), 'visitas', 'clics', 'visitas_antes', 'clics_antes')}
 
 
@@ -258,6 +292,8 @@ def numeros_de(fichas, hoy=None):
 def asunto(plan):
     if plan.tipo == ResumenSemanal.MENSUAL:
         return 'Una idea para tu ficha en ServiPlace'
+    if not MOSTRAR_NUMEROS:
+        return 'Tu semana en ServiPlace: te salió algún trabajo?'
     a_que = 'a tus fichas' if len(plan.fichas) > 1 else 'a tu ficha'
     texto = f'Tu semana en ServiPlace: {_plural(plan.visitas, "visita", "visitas")} {a_que}'
     if plan.clics:
@@ -277,6 +313,7 @@ def contexto(plan, lunes):
     accion = plan.accion if plan.accion and not plan.accion['url'].endswith(plan.fichas[0].url_historia) else None
     return {
         'historias': historias(plan.fichas), 'accion': accion,
+        'numeros': MOSTRAR_NUMEROS, 'trabajo': opciones_trabajo(plan.user.pk, lunes),
         'plan': plan, 'semana': texto_semana(lunes), 'saludo': f'Hola {plan.nombre}' if plan.nombre else 'Hola',
         'varias': len(plan.fichas) > 1, 'mensual': plan.tipo == ResumenSemanal.MENSUAL,
         'cambio_visitas': plan.visitas - plan.visitas_antes, 'cambio_clics': plan.clics - plan.clics_antes,

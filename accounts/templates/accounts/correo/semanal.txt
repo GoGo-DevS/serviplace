@@ -1,7 +1,7 @@
 {% autoescape off %}{{ saludo }}, cómo estás.
 {% if mensual %}
 Este último mes {% if varias %}tus fichas no tuvieron{% else %}{{ plan.fichas.0.business_name }} no tuvo{% endif %} visitas en ServiPlace. Lo que más ayuda es mostrarla donde ya te conocen.
-{% else %}
+{% elif numeros %}
 {% if varias %}Así les fue a tus fichas{% else %}Así le fue a {{ plan.fichas.0.business_name }}{% endif %} en ServiPlace la semana {{ semana }}:
 
 Visitas a {% if varias %}tus fichas{% else %}tu ficha{% endif %}: {{ plan.visitas }} (la semana anterior: {{ plan.visitas_antes }})
@@ -11,6 +11,9 @@ Clics a tu WhatsApp: {{ plan.clics }} (la semana anterior: {{ plan.clics_antes }
 {% endif %}
 Contamos personas: si alguien abre una ficha cinco veces el mismo día, cuenta una. Las visitas son anónimas: no sabemos quién fue.
 {% endif %}
+Te salió algún trabajo por ServiPlace la semana {{ semana }}? Toca una opción, es un clic y nos ayuda a mejorar:
+{% for o in trabajo %}- {{ o.texto }}: {{ o.url }}
+{% endfor %}
 Súbela a tu historia de Instagram:
 1. Baja la imagen de tu ficha.
 2. Súbela a tu historia y pega tu link con el sticker de enlace: quien la ve llega directo a tu ficha.
@@ -24,7 +27,7 @@ Y algo que le falta a {% if varias %}tus fichas{% else %}tu ficha{% endif %}:
 {{ accion.texto }}
 {{ accion.url }}
 {% endif %}
-Tus números de cada semana también están en tu panel:
+{% if numeros %}Tus números de cada semana también están en tu panel:{% else %}Tu ficha se edita en tu panel:{% endif %}
 {{ url_panel }}
 
 Gracias por estar en ServiPlace.
