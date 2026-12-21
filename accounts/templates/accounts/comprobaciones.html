@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load rubros %}
 {% comment %}Solo staff. Los sellos dicen QUÉ se comprobó: dar uno sin revisarlo es mentirle al vecino.{% endcomment %}
 {% block content %}
 <section class="page-header">
@@ -31,6 +32,43 @@
         <button class="btn btn-success btn-sm" type="submit">Confirmar WhatsApp</button></form>
     </div>
     {% empty %}<p class="mb-0 text-muted">Nada pendiente.</p>{% endfor %}
+  </div>
+
+  <div class="detail-block" id="resenas">
+    {% comment %}21-12-2026: nada se publica sin pasar por aquí. Rechaza las que parecen del propio profesional o de la competencia.{% endcomment %}
+    <h2>Reseñas por revisar <small class="text-muted">{{ resenas_por_revisar|length }}</small></h2>
+    {% for r in resenas_por_revisar %}
+    <div class="comprobacion-fila">
+      <div><a href="{{ r.provider.get_absolute_url }}" target="_blank" rel="noopener"><b>{{ r.provider.business_name }}</b></a>
+        <span class="text-muted">· {{ r.creada_en|date:"d-m H:i" }} · IP {{ r.created_ip|default:"?" }}</span><br>
+        <span class="comprobacion-dato">{{ r.estrellas }}★</span> {{ r.autor }}: {{ r.texto }}</div>
+      <div class="d-flex gap-1">
+        <form method="post">{% csrf_token %}<input type="hidden" name="resena" value="{{ r.pk }}"><input type="hidden" name="accion" value="resena_publicar">
+          <button class="btn btn-success btn-sm" type="submit">Publicar</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="resena" value="{{ r.pk }}"><input type="hidden" name="accion" value="resena_rechazar">
+          <button class="btn btn-outline-danger btn-sm" type="submit">Rechazar</button></form>
+      </div>
+    </div>
+    {% empty %}<p class="mb-0 text-muted">Nada pendiente.</p>{% endfor %}
+  </div>
+
+  <div class="detail-block" id="destacados">
+    <h2>Destacados por cobrar <small class="text-muted">{{ compras_pendientes|length }}</small></h2>
+    <p class="form-text">Confírmalo solo cuando la transferencia esté en tu cuenta. Los precios de los planes se cambian en el admin (Planes de destacado).</p>
+    {% for c in compras_pendientes %}
+    <div class="comprobacion-fila">
+      <div><a href="{{ c.provider.get_absolute_url }}" target="_blank" rel="noopener"><b>{{ c.provider.business_name }}</b></a>
+        <span class="text-muted">· eligió {{ c.creada_en|date:"d-m H:i" }}</span><br>
+        {{ c.nombre_plan }} · <span class="comprobacion-dato">${{ c.monto|pesos }}</span></div>
+      <div class="d-flex gap-1">
+        <form method="post">{% csrf_token %}<input type="hidden" name="compra" value="{{ c.pk }}"><input type="hidden" name="accion" value="destacado_pagado">
+          <button class="btn btn-success btn-sm" type="submit">Pago recibido</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="compra" value="{{ c.pk }}"><input type="hidden" name="accion" value="destacado_cancelar">
+          <button class="btn btn-outline-secondary btn-sm" type="submit">Cancelar</button></form>
+      </div>
+    </div>
+    {% empty %}<p class="mb-0 text-muted">Nada pendiente.</p>{% endfor %}
+    {% if destacados_pagados %}<p class="mb-0 mt-2" style="font-size:.85rem">Últimos pagados: {% for c in destacados_pagados %}{{ c.provider.business_name }} ({{ c.nombre_plan }}, {{ c.pagada_en|date:"d-m" }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   </div>
 
   <div class="detail-block">

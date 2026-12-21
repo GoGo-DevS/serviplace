@@ -6,7 +6,8 @@ from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -170,8 +171,14 @@ class ProviderQuerySet(models.QuerySet):
         """
         qs = self.annotate(wa_confirmado=models.ExpressionWrapper(
             models.Q(whatsapp_confirmado_en__isnull=False), output_field=models.BooleanField(),
+        ), destacado_ahora=models.ExpressionWrapper(
+            # 21-12-2026: un destacado pagado deja de subir al vencer, sin esperar
+            # a que una tarea lo apague. Sin fecha = cortesía puesta a mano.
+            models.Q(is_featured=True) & (models.Q(destacado_hasta__isnull=True)
+                                          | models.Q(destacado_hasta__gt=timezone.now())),
+            output_field=models.BooleanField(),
         ))
-        orden = ['-is_featured', '-is_verified', '-wa_confirmado', 'business_name', 'pk']
+        orden = ['-destacado_ahora', '-is_verified', '-wa_confirmado', 'business_name', 'pk']
         if comuna is not None:
             qs = qs.annotate(es_local=models.ExpressionWrapper(
                 models.Q(commune=comuna), output_field=models.BooleanField()))
@@ -314,6 +321,14 @@ class Provider(models.Model):
     licencia_sec_comprobada_en = models.DateTimeField(null=True, blank=True)
     is_verified = models.BooleanField(default=False)
     is_featured = models.BooleanField(default=False)
+    destacado_hasta = models.DateTimeField(
+        null=True, blank=True, help_text='Hasta cuándo dura el destacado pagado. Vacío con "destacado" '
+        'marcado: no vence (cortesía puesta a mano).')
+    # Reseñas publicadas, guardadas en la ficha para que el listado no haga una
+    # consulta por tarjeta. Las recalcula Resena al guardarse o borrarse.
+    resenas_count = models.PositiveIntegerField('reseñas publicadas', default=0)
+    resenas_promedio = models.DecimalField('promedio de estrellas', max_digits=3, decimal_places=2,
+                                           null=True, blank=True)
     is_active = models.BooleanField(default=True)
     views_count = models.PositiveIntegerField(default=0)
     whatsapp_clicks_count = models.PositiveIntegerField(default=0)
@@ -561,6 +576,41 @@ class Provider(models.Model):
     def whatsapp_confirmado(self):
         return self.whatsapp_confirmado_en is not None
 
+    @property
+    def destacado_vigente(self):
+        return self.is_featured and (self.destacado_hasta is None or self.destacado_hasta > timezone.now())
+
+    @property
+    def destacado_de_cortesia(self):
+        """Destacado puesto a mano, sin fecha: no se le vende encima, porque
+        pagar le pondría término a algo que hoy no lo tiene."""
+        return self.is_featured and self.destacado_hasta is None
+
+    def aplicar_destacado(self, dias, ahora=None):
+        """Solo lo llama un pago confirmado (CompraDestacado.confirmar_pago). Si
+        sigue destacado, los días se suman al final; si no, corren desde hoy."""
+        ahora = ahora or timezone.now()
+        sigue = self.is_featured and self.destacado_hasta and self.destacado_hasta > ahora
+        desde = self.destacado_hasta if sigue else ahora
+        self.destacado_hasta = desde + timedelta(days=dias)
+        self.is_featured = True
+        Provider.objects.filter(pk=self.pk).update(is_featured=True, destacado_hasta=self.destacado_hasta)
+
+    def recalcular_resenas(self):
+        datos = self.resenas.filter(estado=Resena.PUBLICADA).aggregate(n=models.Count('id'),
+                                                                        prom=models.Avg('estrellas'))
+        self.resenas_count = datos['n']
+        self.resenas_promedio = round(datos['prom'], 2) if datos['prom'] is not None else None
+        Provider.objects.filter(pk=self.pk).update(resenas_count=self.resenas_count,
+                                                   resenas_promedio=self.resenas_promedio)
+
+    @property
+    def estrellas_texto(self):
+        """4,8 (como se escribe en Chile)."""
+        if self.resenas_promedio is None:
+            return ''
+        return f'{self.resenas_promedio:.1f}'.replace('.', ',')
+
     # 20-11-2026 (Diego): "un informático no puede tener una certificación SEC, lo
     # mismo con los de la salud". El formulario ya limpia esos campos si el rubro no
     # los pide (18-10), pero un perfil que cambió de rubro, o uno cargado antes,
@@ -806,3 +856,154 @@ class CredencialInstagram(models.Model):
     huella_env = models.CharField(max_length=64)
     renovado_en = models.DateTimeField()
     vence_en = models.DateTimeField(null=True, blank=True)
+
+
+class PlanDestacado(models.Model):
+    """Lo que cobra ServiPlace por destacar una ficha (21-12-2026). Nombre, días y
+    precio los define Diego en el admin. Un plan sin precio no se puede activar."""
+    nombre = models.CharField(max_length=40, help_text='Como lo ve el profesional, por ejemplo "Destacado 7 días".')
+    dias = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(365)])
+    precio = models.PositiveIntegerField('precio en pesos', null=True, blank=True,
+                                         validators=[MinValueValidator(1)])
+    activo = models.BooleanField(default=False, help_text='Solo los activos se ofrecen.')
+    orden = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['orden', 'dias']
+        verbose_name = 'plan de destacado'
+        verbose_name_plural = 'planes de destacado'
+
+    def __str__(self):
+        return self.nombre
+
+    def clean(self):
+        if self.activo and not self.precio:
+            raise ValidationError({'precio': 'Ponle precio antes de activarlo.'})
+
+
+class CompraDestacado(models.Model):
+    """Un profesional eligió un plan. La ficha se destaca SOLO al confirmar el
+    pago: hoy lo confirma Diego en /cuenta/comprobaciones/ (transferencia); con
+    Mercado Pago lo confirmará su aviso, llamando a la misma confirmar_pago.
+    Nombre, días y monto quedan copiados: si después cambia el plan, lo cobrado
+    no cambia. Mismo diseño que MIRALO (commit 7168fc6)."""
+    PENDIENTE, PAGADA, CANCELADA = 'pendiente', 'pagada', 'cancelada'
+    ESTADOS = [(PENDIENTE, 'Pendiente de pago'), (PAGADA, 'Pagada'), (CANCELADA, 'Cancelada')]
+    MANUAL, MERCADO_PAGO = 'manual', 'mercado_pago'
+    MEDIOS = [(MANUAL, 'Transferencia'), (MERCADO_PAGO, 'Mercado Pago')]
+
+    provider = models.ForeignKey(Provider, on_delete=models.PROTECT, related_name='compras_destacado')
+    plan = models.ForeignKey(PlanDestacado, on_delete=models.PROTECT, related_name='compras')
+    nombre_plan = models.CharField(max_length=40)
+    dias = models.PositiveSmallIntegerField()
+    monto = models.PositiveIntegerField()
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE, db_index=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    pagada_en = models.DateTimeField(null=True, blank=True)
+    medio = models.CharField(max_length=15, choices=MEDIOS, blank=True)
+    referencia = models.CharField(max_length=80, blank=True,
+                                  help_text='El número de pago de Mercado Pago, o una nota del pago a mano.')
+    confirmada_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                       on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        ordering = ['-creada_en']
+        verbose_name = 'compra de destacado'
+        verbose_name_plural = 'compras de destacado'
+        constraints = [
+            # Una sola compra pendiente por ficha: elegir otro plan cancela la anterior.
+            models.UniqueConstraint(fields=['provider'], condition=models.Q(estado='pendiente'),
+                                    name='una_compra_destacado_pendiente_por_ficha'),
+            # Un mismo pago no puede destacar dos veces.
+            models.UniqueConstraint(fields=['referencia'], condition=~models.Q(referencia=''),
+                                    name='referencia_de_pago_destacado_unica'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre_plan} · {self.provider}'
+
+    @classmethod
+    def elegir(cls, provider, plan):
+        """Queda una compra pendiente (la anterior, si había, se cancela). No destaca nada."""
+        if not plan.activo or not plan.precio:
+            raise ValidationError('Ese plan ya no está disponible.')
+        if provider.destacado_de_cortesia:
+            raise ValidationError('Tu ficha ya está destacada sin fecha de término.')
+        with transaction.atomic():
+            cls.objects.filter(provider=provider, estado=cls.PENDIENTE).update(estado=cls.CANCELADA)
+            return cls.objects.create(provider=provider, plan=plan, nombre_plan=plan.nombre,
+                                      dias=plan.dias, monto=plan.precio)
+
+    def confirmar_pago(self, medio, referencia='', usuario=None, ahora=None):
+        """Marca la compra pagada y destaca la ficha. Si ya estaba pagada no hace
+        nada y devuelve False: dos clics (o un aviso de pago repetido) no suman
+        los días dos veces."""
+        ahora = ahora or timezone.now()
+        with transaction.atomic():
+            compra = CompraDestacado.objects.select_for_update().get(pk=self.pk)
+            if compra.estado == self.PAGADA:
+                return False
+            if compra.estado != self.PENDIENTE:
+                raise ValidationError('La compra está cancelada: el profesional tiene que elegir el plan de nuevo.')
+            compra.estado, compra.pagada_en, compra.medio = self.PAGADA, ahora, medio
+            compra.referencia, compra.confirmada_por = referencia, usuario
+            compra.save()
+            Provider.objects.select_for_update().get(pk=compra.provider_id).aplicar_destacado(compra.dias, ahora)
+        self.refresh_from_db()
+        return True
+
+    def cancelar(self):
+        if self.estado != self.PENDIENTE:
+            raise ValidationError('Solo se cancela una compra pendiente.')
+        self.estado = self.CANCELADA
+        self.save(update_fields=['estado'])
+
+
+class Resena(models.Model):
+    """Reseña de un cliente (21-12-2026). Solo se deja con el link personal que
+    el profesional le manda a su cliente (directory/resenas.py): cada link sirve
+    una vez (nonce único). Nada se publica sin que Diego la apruebe, y el
+    profesional puede responder una vez (editable)."""
+    PENDIENTE, PUBLICADA, RECHAZADA = 'pendiente', 'publicada', 'rechazada'
+    ESTADOS = [(PENDIENTE, 'Por revisar'), (PUBLICADA, 'Publicada'), (RECHAZADA, 'Rechazada')]
+
+    provider = models.ForeignKey(Provider, on_delete=models.CASCADE, related_name='resenas')
+    nonce = models.CharField(max_length=32, unique=True, editable=False)
+    autor = models.CharField('nombre', max_length=60)
+    estrellas = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    texto = models.TextField('comentario', max_length=1000)
+    estado = models.CharField(max_length=10, choices=ESTADOS, default=PENDIENTE, db_index=True)
+    respuesta = models.TextField('respuesta del profesional', max_length=600, blank=True)
+    respondida_en = models.DateTimeField(null=True, blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    publicada_en = models.DateTimeField(null=True, blank=True)
+    created_ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-creada_en']
+        verbose_name = 'reseña'
+        verbose_name_plural = 'reseñas'
+        indexes = [models.Index(fields=['provider', 'estado'])]
+
+    def __str__(self):
+        return f'{self.estrellas}★ {self.autor} · {self.provider}'
+
+    @property
+    def autor_publico(self):
+        """"Juan Pérez" sale como "Juan P.": basta para dar confianza y no expone el apellido."""
+        partes = self.autor.split()
+        if len(partes) < 2:
+            return self.autor
+        return f'{partes[0]} {partes[1][0].upper()}.'
+
+    def save(self, *args, **kwargs):
+        if self.estado == self.PUBLICADA and not self.publicada_en:
+            self.publicada_en = timezone.now()
+        super().save(*args, **kwargs)
+        self.provider.recalcular_resenas()
+
+    def delete(self, *args, **kwargs):
+        provider = self.provider
+        resultado = super().delete(*args, **kwargs)
+        provider.recalcular_resenas()
+        return resultado

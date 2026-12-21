@@ -1,6 +1,8 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
+from directory import destacar, resenas
+
 from . import views
 
 app_name = 'accounts'
@@ -29,6 +31,8 @@ urlpatterns = [
     path('cuenta/publicar/', views.provider_create, name='provider_create'),
     path('cuenta/publicar/leer-cv/', views.leer_cv, name='leer_cv'),
     path('cuenta/mi-perfil/<slug:slug>/editar/', views.provider_edit, name='provider_edit'),
+    path('cuenta/mi-perfil/<slug:slug>/resenas/', resenas.mis_resenas, name='mis_resenas'),
+    path('cuenta/mi-perfil/<slug:slug>/destacar/', destacar.destacar, name='destacar'),
     path('prestadores/<slug:slug>/reclamar/', views.claim_profile, name='claim_profile'),
     path('perfil-verificado/', views.hazte_verificado, name='hazte_verificado'),
 ]

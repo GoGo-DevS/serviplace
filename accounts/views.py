@@ -18,9 +18,9 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from core.antispam import excede_limite_ip, ip_cliente
-from directory import instagram
+from directory import destacar, instagram, resenas
 from directory.forms import ProviderReportForm
-from directory.models import HistoriaDiaria, HistoriaInstagram, Provider, ProviderReport
+from directory.models import CompraDestacado, HistoriaDiaria, HistoriaInstagram, Provider, ProviderReport, Resena
 from leads.models import LeadEvent
 from leads.registro import registrar
 
@@ -406,6 +406,13 @@ def comprobaciones(request):
     campos = {'whatsapp': 'whatsapp_confirmado_en', 'salud': 'registro_salud_comprobado_en',
               'sec': 'licencia_sec_comprobada_en'}
     if request.method == 'POST':
+        # 21-12-2026: reseñas por aprobar y pagos de destacado por confirmar.
+        if request.POST.get('accion', '').startswith('resena_'):
+            resenas.moderar(request)
+            return redirect(f'{reverse("accounts:comprobaciones")}#resenas')
+        if request.POST.get('accion', '').startswith('destacado_'):
+            destacar.confirmar_desde_comprobaciones(request)
+            return redirect(f'{reverse("accounts:comprobaciones")}#destacados')
         campo = campos.get(request.POST.get('sello', ''))
         provider = Provider.objects.filter(pk=request.POST.get('perfil', '0') or 0).first() \
             if (request.POST.get('perfil') or '').isdigit() else None
@@ -496,6 +503,11 @@ def comprobaciones(request):
         'historias_publicadas': (HistoriaInstagram.objects.exclude(media_id='').select_related('provider')
                                  .order_by('-publicada_en')[:10]),
         'historias_del_dia': HistoriaDiaria.objects.select_related('provider')[:7],
+        'resenas_por_revisar': Resena.objects.filter(estado=Resena.PENDIENTE).select_related('provider'),
+        'compras_pendientes': CompraDestacado.objects.filter(estado=CompraDestacado.PENDIENTE)
+                                                     .select_related('provider'),
+        'destacados_pagados': CompraDestacado.objects.filter(estado=CompraDestacado.PAGADA)
+                                                     .select_related('provider')[:10],
         'hoy': timezone.localdate(),
         'siguiente_del_dia': (instagram.candidatas_del_dia() or [None])[0],
         'dias_entre_historias': instagram.DIAS_ENTRE_HISTORIAS,

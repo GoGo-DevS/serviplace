@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% comment %}21-12-2026 — Reseña con el link personal que manda el profesional (directory/resenas.py).
+Cada link sirve una vez y nada se publica sin revisión.{% endcomment %}
+{% block content %}
+<section class="container py-5" style="max-width:560px">
+  {% if invalido %}
+    <h1 class="h3 mb-3">Este link no funciona</h1>
+    <p>Puede que esté incompleto. Pídele al profesional que te lo mande de nuevo.</p>
+  {% elif enviada %}
+    <h1 class="h3 mb-3">Gracias por tu reseña</h1>
+    <p>La revisamos y en poco tiempo aparece en la ficha de <b>{{ provider.business_name }}</b>. Le ayudas harto a que más gente lo encuentre.</p>
+    <a class="btn btn-primary" href="{{ provider.get_absolute_url }}">Ver su ficha</a>
+  {% elif usado %}
+    <h1 class="h3 mb-3">Este link ya se usó</h1>
+    <p>Con este link ya se dejó una reseña para <b>{{ provider.business_name }}</b>. Si quieres dejar otra, pídele un link nuevo.</p>
+  {% elif propia %}
+    <h1 class="h3 mb-3">Este link es para tus clientes</h1>
+    <p>No puedes reseñar tu propia ficha. Mándale el link a quien te contrató.</p>
+    <a class="btn btn-primary" href="{% url 'accounts:mis_resenas' provider.slug %}">Volver a mis reseñas</a>
+  {% else %}
+    <h1 class="h3 mb-1">Tu reseña para {{ provider.business_name }}</h1>
+    <p class="text-muted">{{ provider.category.name }} en {{ provider.commune.name }}</p>
+    <form method="post" class="resena-form">{% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">{{ form.estrellas.label }}</legend>
+        <div class="resena-estrellas">
+          {% for radio in form.estrellas %}{{ radio.tag }}<label for="{{ radio.id_for_label }}" title="{{ radio.choice_label }} estrellas"><span class="visually-hidden">{{ radio.choice_label }} estrellas</span>★</label>{% endfor %}
+        </div>
+        {% if form.estrellas.errors %}<div class="text-danger small">Elige de 1 a 5 estrellas.</div>{% endif %}
+      </fieldset>
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.texto.id_for_label }}">{{ form.texto.label }}</label>
+        <textarea class="form-control" name="texto" id="{{ form.texto.id_for_label }}" rows="4" maxlength="1000" required>{{ form.texto.value|default:"" }}</textarea>
+        {% for e in form.texto.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.autor.id_for_label }}">{{ form.autor.label }}</label>
+        <input class="form-control" name="autor" id="{{ form.autor.id_for_label }}" maxlength="60" autocomplete="name" required value="{{ form.autor.value|default:"" }}">
+        <div class="form-text">Se publica tu nombre y la inicial del apellido.</div>
+        {% for e in form.autor.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="contrato" id="id_contrato" required{% if form.contrato.value %} checked{% endif %}>
+        <label class="form-check-label" for="id_contrato">{{ form.contrato.label }}</label>
+      </div>
+      <button class="btn btn-primary" type="submit">Enviar reseña</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

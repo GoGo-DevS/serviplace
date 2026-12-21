@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load rubros %}
+{% comment %}21-12-2026 — Destacar la ficha con un plan pagado (directory/destacar.py). Elegir no destaca: se destaca al confirmar el pago.{% endcomment %}
+{% block content %}
+<section class="container py-5" style="max-width:640px">
+  <a href="{% url 'accounts:dashboard' %}" class="small">← Mi panel</a>
+  <h1 class="h3 mt-2 mb-1">Destaca {{ provider.business_name }}</h1>
+  <p class="text-muted">Tu ficha sale primero en los listados de tu rubro y comuna mientras dure el plan, con la etiqueta "Destacado".</p>
+
+  {% if provider.destacado_de_cortesia %}
+    <div class="alert alert-success">Tu ficha ya está destacada, sin fecha de término.</div>
+  {% else %}
+    {% if provider.destacado_vigente %}<div class="alert alert-success">Destacada hasta el {{ provider.destacado_hasta|date:"d-m-Y" }}. Si compras otro plan, los días se suman al final.</div>{% endif %}
+    {% if pendiente %}
+      <div class="detail-block mb-3">
+        <h2 class="h5">Elegiste: {{ pendiente.nombre_plan }} · ${{ pendiente.monto|pesos }}</h2>
+        <p class="mb-2">Para activarlo, coordina el pago por WhatsApp. Apenas lo confirmemos, tu ficha queda destacada {{ pendiente.dias }} días.</p>
+        <div class="d-flex flex-wrap gap-2">
+          {% if wa_pago %}<a class="btn btn-success btn-sm" href="{{ wa_pago }}" target="_blank" rel="noopener" data-ga="pagar_destacado">Coordinar el pago por WhatsApp</a>{% endif %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="cancelar"><button class="btn btn-outline-secondary btn-sm" type="submit">Cancelar</button></form>
+        </div>
+      </div>
+    {% endif %}
+    {% if planes %}
+      <form method="post" class="d-flex flex-column gap-2">{% csrf_token %}
+        {% for plan in planes %}
+        <label class="detail-block d-flex align-items-center gap-3 mb-0" style="cursor:pointer">
+          <input type="radio" name="plan" value="{{ plan.pk }}" required{% if pendiente.plan_id == plan.pk %} checked{% endif %}>
+          <span class="flex-grow-1"><b>{{ plan.nombre }}</b><br><span class="text-muted small">{{ plan.dias }} días</span></span>
+          <b>${{ plan.precio|pesos }}</b>
+        </label>
+        {% endfor %}
+        <div><button class="btn btn-primary" type="submit">{% if pendiente %}Cambiar de plan{% else %}Elegir plan{% endif %}</button></div>
+      </form>
+    {% elif not pendiente %}
+      <p>Muy pronto vas a poder destacar tu ficha desde aquí.</p>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

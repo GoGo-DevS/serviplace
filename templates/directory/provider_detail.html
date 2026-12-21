@@ -22,6 +22,7 @@
         <h1 class="mb-1" style="font-size:clamp(1.65rem,4vw,2.75rem);letter-spacing:-.025em">{{ provider.business_name }}{% if provider.verificado_publico %}{% include 'directory/_check_verificado.html' %}{% endif %}</h1>
         {% if provider.profession_title %}<p class="detail-profession mb-1">{{ provider.profession_title }}{% if provider.graduation_year %} · {% if provider.is_student %}se titula en {{ provider.graduation_year }}{% else %}titulado/a en {{ provider.graduation_year }}{% endif %}{% endif %}</p>{% endif %}
         <p class="lead mb-0">{{ provider.short_description }}</p>
+        {% if provider.resenas_count %}<p class="mb-0 mt-1"><a class="ficha-estrellas" href="#resenas">★ {{ provider.estrellas_texto }} · {{ provider.resenas_count }} reseña{{ provider.resenas_count|pluralize }}</a></p>{% endif %}
         <p class="text-muted mt-1 mb-0" style="font-size:.95rem">{% if provider.sector_limpio %}{{ provider.sector_limpio }} · {% endif %}{{ provider.commune.name }}</p>
         {% if provider.modalities %}
         <div class="d-flex gap-2 flex-wrap mt-2 modalidades-ficha">
@@ -156,6 +157,20 @@
         </dl>
         <p class="safety-note mt-3 mb-0">Estos datos los declara el profesional. {% if provider.health_registry %}El registro de salud lo puedes comprobar tú mismo en el sitio de la Superintendencia.{% else %}Si es un servicio de salud, pídele su número de registro antes de atenderte.{% endif %}</p>
         {% for g in guias_rubro %}<p class="small mt-2 mb-0"><a href="{% url 'core:guia' g.slug %}">{{ g.titulo }} →</a></p>{% endfor %}
+      </div>
+      {% endif %}
+
+      {% if resenas %}
+      <div class="detail-block" id="resenas">
+        {% comment %}21-12-2026: solo reseñas aprobadas, de clientes que recibieron el link del profesional.{% endcomment %}
+        <h2>Reseñas <small class="text-muted fw-normal">★ {{ provider.estrellas_texto }} · {{ provider.resenas_count }}</small></h2>
+        {% for r in resenas %}
+        <div class="resena{% if not forloop.last %} mb-3{% endif %}">
+          <div><b>{{ r.autor_publico }}</b> <span class="resena-nota" aria-label="{{ r.estrellas }} de 5 estrellas">{% for i in "12345" %}{% if forloop.counter <= r.estrellas %}★{% else %}☆{% endif %}{% endfor %}</span> <span class="text-muted small">{{ r.publicada_en|date:"M Y" }}</span></div>
+          <p class="mb-0">{{ r.texto }}</p>
+          {% if r.respuesta %}<p class="resena-respuesta mb-0"><b>Respuesta de {{ provider.business_name }}:</b> {{ r.respuesta }}</p>{% endif %}
+        </div>
+        {% endfor %}
       </div>
       {% endif %}
 

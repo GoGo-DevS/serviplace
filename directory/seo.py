@@ -200,7 +200,7 @@ def _zona(provider):
     return provider.service_area or provider.commune.name
 
 
-def perfil(provider, request):
+def perfil(provider, request, resenas=()):
     datos = {
         '@context': 'https://schema.org',
         '@type': TIPO_SCHEMA.get(provider.category.slug, 'ProfessionalService'),
@@ -234,6 +234,18 @@ def perfil(provider, request):
     persona = _persona(provider)
     if persona:
         datos['founder'] = persona
+    # 21-12-2026: estrellas solo con reseñas publicadas y visibles en la página
+    # (Google exige que el marcado describa lo que se ve).
+    if provider.resenas_count and resenas:
+        datos['aggregateRating'] = {'@type': 'AggregateRating', 'ratingValue': str(provider.resenas_promedio),
+                                    'reviewCount': provider.resenas_count, 'bestRating': 5, 'worstRating': 1}
+        datos['review'] = [{
+            '@type': 'Review',
+            'author': {'@type': 'Person', 'name': r.autor_publico},
+            'datePublished': r.publicada_en.date().isoformat() if r.publicada_en else None,
+            'reviewRating': {'@type': 'Rating', 'ratingValue': r.estrellas, 'bestRating': 5},
+            'reviewBody': r.texto,
+        } for r in resenas[:5]]
     return datos
 
 

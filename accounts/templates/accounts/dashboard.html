@@ -114,7 +114,7 @@
                 <span class="badge badge-category">{{ provider.category.name }}</span>
                 {% for otro in provider.otras_categorias.all %}<span class="badge badge-category">{{ otro.name }}</span>{% endfor %}
                 {% include 'directory/_sellos.html' %}
-                {% if provider.is_featured %}<span class="badge badge-featured">Destacado</span>{% endif %}
+                {% if provider.destacado_vigente %}<span class="badge badge-featured">Destacado{% if provider.destacado_hasta %} hasta el {{ provider.destacado_hasta|date:"d-m" }}{% endif %}</span>{% endif %}
               </div>
               <h3 class="h6 mb-0">{{ provider.business_name }}{% if provider.verificado_publico %}{% include 'directory/_check_verificado.html' %}{% endif %}</h3>
               <p class="text-muted mb-2" style="font-size:.85rem">{% if provider.sector_limpio %}{{ provider.sector_limpio }}, {% endif %}{{ provider.commune.name }}</p>
@@ -147,6 +147,8 @@
                 {% if provider.is_active %}{% include "directory/_historia.html" with provider=provider origen="panel" clase="btn btn-sm btn-primary d-inline-flex align-items-center gap-1" texto="Compartir en Instagram" %}{% endif %}
                 <a class="btn btn-sm btn-outline-primary" href="{{ provider.get_absolute_url }}">Ver perfil</a>
                 <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:provider_edit' provider.slug %}">Editar</a>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:mis_resenas' provider.slug %}">Reseñas{% if provider.resenas_count %} ({{ provider.resenas_count }}){% endif %}</a>
+                {% if provider.is_active and not provider.destacado_de_cortesia %}<a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:destacar' provider.slug %}">Destacar</a>{% endif %}
                 {% if not provider.is_verified %}
                   <a class="btn btn-sm" href="{% url 'accounts:hazte_verificado' %}" style="background:#fef3c7;color:#92400e;border:1px solid rgba(245,158,11,.30)">Obtener verificado →</a>
                 {% endif %}

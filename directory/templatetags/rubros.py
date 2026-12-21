@@ -161,3 +161,12 @@ def logo_institucion(nombre):
     if not ruta:
         return ''
     return format_html('<img class="logo-inst" src="{}" alt="" loading="lazy" height="18">', static(ruta))
+
+
+@register.filter
+def pesos(valor):
+    """4990 -> 4.990 (como se escribe en Chile)."""
+    try:
+        return f'{int(valor):,}'.replace(',', '.')
+    except (TypeError, ValueError):
+        return valor

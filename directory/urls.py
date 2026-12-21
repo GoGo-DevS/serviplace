@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import resenas, views
 
 app_name = 'directory'
 
@@ -15,4 +15,5 @@ urlpatterns = [
     path('prestadores/<slug:slug>/whatsapp/', views.whatsapp_redirect, name='whatsapp_redirect'),
     path('prestadores/<slug:slug>/historia.jpg', views.historia, name='historia'),
     path('historias/del-dia/<str:clave>/', views.historia_del_dia_reloj, name='historia_del_dia_reloj'),
+    path('resena/<str:token>/', resenas.dejar_resena, name='dejar_resena'),
 ]

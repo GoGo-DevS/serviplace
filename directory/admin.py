@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import (Category, Commune, HistoriaDiaria, HistoriaInstagram, Provider, ProviderApplication, ProviderImage,
+from .models import (Category, CompraDestacado, PlanDestacado, Resena, Commune, HistoriaDiaria, HistoriaInstagram, Provider, ProviderApplication, ProviderImage,
                      ProviderReport, Region)
 
 
@@ -67,7 +67,8 @@ class ProviderAdmin(admin.ModelAdmin):
         'source_notes',
     )
     prepopulated_fields = {'slug': ('business_name',)}
-    readonly_fields = ('views_count', 'whatsapp_clicks_count', 'claimed_at', 'created_at', 'updated_at')
+    readonly_fields = ('views_count', 'whatsapp_clicks_count', 'claimed_at', 'created_at', 'updated_at',
+                       'resenas_count', 'resenas_promedio')
     inlines = [ProviderImageInline]
     fieldsets = (
         ('Información principal', {'fields': ('business_name', 'slug', 'contact_name', 'category', 'otras_categorias',
@@ -82,7 +83,9 @@ class ProviderAdmin(admin.ModelAdmin):
             'whatsapp_codigo', 'whatsapp_confirmado_en', 'registro_salud_comprobado_en', 'licencia_sec_comprobada_en',
         )}),
         ('Historias de Instagram', {'fields': ('instagram', 'historia_ig_autorizada')}),
-        ('Estado del perfil', {'fields': ('is_verified', 'is_featured', 'is_active', 'data_status', 'owner', 'claimed_at')}),
+        ('Estado del perfil', {'fields': ('is_verified', 'is_featured', 'destacado_hasta', 'is_active', 'data_status',
+                                          'owner', 'claimed_at')}),
+        ('Reseñas (se aprueban en /cuenta/comprobaciones/)', {'fields': ('resenas_count', 'resenas_promedio')}),
         ('Suscripción', {'fields': ('subscription_status', 'subscription_expires_at')}),
         ('Trazabilidad de fuente', {'fields': ('source_name', 'source_url', 'source_notes')}),
         ('Métricas', {'fields': ('views_count', 'whatsapp_clicks_count', 'created_at', 'updated_at')}),
@@ -195,3 +198,34 @@ class ProviderReportAdmin(admin.ModelAdmin):
         n = queryset.filter(resolved_at__isnull=True).update(
             resolved_at=timezone.now(), resolution_note=f'Resuelto por {request.user.username}.')
         self.message_user(request, f'{n} marcado(s) como resuelto(s).', messages.SUCCESS)
+
+
+@admin.register(PlanDestacado)
+class PlanDestacadoAdmin(admin.ModelAdmin):
+    """Aquí Diego pone precio y activa los planes (21-12-2026)."""
+    list_display = ('nombre', 'dias', 'precio', 'activo', 'orden')
+    list_editable = ('precio', 'activo', 'orden')
+
+
+@admin.register(CompraDestacado)
+class CompraDestacadoAdmin(admin.ModelAdmin):
+    """Registro de plata: no se agrega ni se borra a mano. El pago se confirma
+    en /cuenta/comprobaciones/, que llama a confirmar_pago."""
+    list_display = ('provider', 'nombre_plan', 'monto', 'estado', 'creada_en', 'pagada_en', 'medio', 'referencia')
+    list_filter = ('estado', 'medio')
+    search_fields = ('provider__business_name', 'referencia')
+    readonly_fields = [f.name for f in CompraDestacado._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Resena)
+class ResenaAdmin(admin.ModelAdmin):
+    list_display = ('provider', 'autor', 'estrellas', 'estado', 'creada_en')
+    list_filter = ('estado', 'estrellas')
+    search_fields = ('provider__business_name', 'autor', 'texto')
+    readonly_fields = ('provider', 'nonce', 'created_ip', 'creada_en', 'publicada_en', 'respondida_en')

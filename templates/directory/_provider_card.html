@@ -8,7 +8,8 @@ incompleto. El nombre es el enlace a la ficha; WhatsApp es el botón.
 {% comment %}En un listado de rubro la etiqueta es ESE rubro (puede ser uno de los otros del perfil).{% endcomment %}
 {% with rubro=selected_category|default:provider.category %}
 <div class="col-md-6 col-xl-4">
-  <article class="ficha">
+  <article class="ficha{% if provider.destacado_vigente %} ficha-destacada{% endif %}">
+    {% if provider.destacado_vigente %}<span class="ficha-etiqueta-destacado">Destacado</span>{% endif %}
     {% comment %}20-11-2026 (revisión de diseño con GPT): todas las tarjetas tienen el mismo espacio de
     imagen. Sin foto de un trabajo, el espacio muestra el ícono del rubro: así una tarjeta sin foto
     no queda más baja ni se ve incompleta al lado de una con foto.{% endcomment %}
@@ -27,6 +28,7 @@ incompleto. El nombre es el enlace a la ficha; WhatsApp es el botón.
       <div class="ficha-avatar{% if provider.foto %} con-foto{% endif %}" aria-hidden="true">{% if provider.foto %}<img src="{{ provider.foto.url }}" alt="" loading="lazy" width="46" height="52">{% else %}{{ provider.business_name|first|upper }}{% endif %}</div>
       <div>
         <h3><a class="ficha-link" href="{{ provider.get_absolute_url }}">{{ provider.business_name }}</a>{% if provider.verificado_publico %}{% include 'directory/_check_verificado.html' %}{% endif %}</h3>
+        {% if provider.resenas_count %}<p class="ficha-estrellas" aria-label="{{ provider.estrellas_texto }} de 5 estrellas, {{ provider.resenas_count }} reseña{{ provider.resenas_count|pluralize }}"><span aria-hidden="true">★ {{ provider.estrellas_texto }}</span> <span class="text-muted" aria-hidden="true">({{ provider.resenas_count }})</span></p>{% endif %}
         <p>{% if selected_commune and provider.commune_id != selected_commune.pk %}Desde {{ provider.commune.name }}{% else %}{{ provider.sector_limpio|default:provider.commune.name }}{% endif %}</p>
       </div>
     </div>

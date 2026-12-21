@@ -20,7 +20,7 @@ from . import indexables, instagram, seo
 from .busqueda import rubros_de_la_busqueda
 from .catalogo import categorias_por_grupo, grupos_de, perfiles_por_rubro
 from .historia import dibujar as dibujar_historia
-from .models import Category, Commune, HistoriaDiaria, Provider, ProviderImage, Region
+from .models import Category, Commune, HistoriaDiaria, Provider, ProviderImage, Region, Resena
 
 # Cuántos prestadores por página. 24 entra en 3 columnas en escritorio y en 2
 # en tablet sin dejar una fila coja, y en el teléfono son ~6 pantallas de
@@ -365,10 +365,13 @@ def provider_detail(request, slug):
         (provider.business_name, provider.get_absolute_url()),
     ]
     titulo = f'{provider.business_name}: {provider.category.nombre_busqueda} en {provider.commune.name}'
+    # Sin reseñas publicadas (el contador vive en la ficha) no se consulta nada.
+    resenas = list(provider.resenas.filter(estado=Resena.PUBLICADA)[:20]) if provider.resenas_count else []
     context = {
         'provider': provider,
+        'resenas': resenas,
         'pasos': pasos,
-        'jsonld': seo.como_script(seo.miga(pasos), seo.perfil(provider, request)),
+        'jsonld': seo.como_script(seo.miga(pasos), seo.perfil(provider, request, resenas)),
         'cover_image': provider.images.filter(is_cover=True).first(),
         'guias_rubro': guias.para_rubro(provider.category.slug),
         # Los otros rubros enlazan a su listado en la comuna: él está ahí, así
