@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
+from . import reclamos
 from .models import (Category, CompraDestacado, PlanDestacado, Resena, Commune, HistoriaDiaria, HistoriaInstagram, Provider, ProviderApplication, ProviderImage,
                      ProviderReport, Region)
 
@@ -172,19 +173,10 @@ class ProviderReportAdmin(admin.ModelAdmin):
     def aprobar_reclamo(self, request, queryset):
         aprobados, saltados = 0, 0
         for reporte in queryset.select_related('provider', 'claimant'):
-            perfil = reporte.provider
-            if (reporte.kind != ProviderReport.CLAIM or reporte.claimant is None
-                    or reporte.resolved_at or perfil.owner_id):
+            if reclamos.aprobar(reporte, request.user):
+                aprobados += 1
+            else:
                 saltados += 1
-                continue
-            perfil.owner = reporte.claimant
-            perfil.claimed_at = timezone.now()
-            perfil.data_status = Provider.AUTHORIZED
-            perfil.save(update_fields=['owner', 'claimed_at', 'data_status', 'updated_at'])
-            reporte.resolved_at = timezone.now()
-            reporte.resolution_note = f'Reclamo aprobado por {request.user.username}.'
-            reporte.save(update_fields=['resolved_at', 'resolution_note'])
-            aprobados += 1
         self.message_user(request, f'{aprobados} reclamo(s) aprobado(s).', messages.SUCCESS)
         if saltados:
             self.message_user(

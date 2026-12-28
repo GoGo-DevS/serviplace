@@ -39,6 +39,10 @@ class UserProfile(models.Model):
     # 16-12-2026 — Correo "Tu semana en ServiPlace" (accounts/correo_semanal.py).
     # Viene marcado; se baja con un clic desde el propio correo o desde el panel.
     correo_semanal = models.BooleanField('recibe el resumen semanal por correo', default=True)
+    # 28-12-2026 — Programa de referidos (accounts/referidos.py): cuando ESTA cuenta,
+    # la invitada, tiene su WhatsApp confirmado, quien la invitó gana días de
+    # destacado. La fecha marca que ese premio ya se dio: uno por invitado.
+    premio_referido_en = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

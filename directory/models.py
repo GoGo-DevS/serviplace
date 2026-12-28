@@ -335,6 +335,11 @@ class Provider(models.Model):
     source_name = models.CharField(max_length=140, blank=True)
     source_url = models.URLField(blank=True)
     source_notes = models.TextField(blank=True)
+    # 28-12-2026 — Invitar a reclamar (accounts/invitar.py): a los importados de
+    # Google Maps se les escribe una sola vez, y a quien pidió que no le
+    # escribamos más no se le vuelve a mostrar en la lista.
+    invitado_a_reclamar_en = models.DateTimeField(null=True, blank=True)
+    no_contactar = models.BooleanField(default=False, db_default=False)
     data_status = models.CharField(max_length=30, choices=DATA_STATUS_CHOICES, default=PUBLIC_PROSPECT)
     subscription_status = models.CharField(max_length=20, choices=SUBSCRIPTION_CHOICES, default=FREE)
     subscription_expires_at = models.DateTimeField(null=True, blank=True)
@@ -587,8 +592,9 @@ class Provider(models.Model):
         return self.is_featured and self.destacado_hasta is None
 
     def aplicar_destacado(self, dias, ahora=None):
-        """Solo lo llama un pago confirmado (CompraDestacado.confirmar_pago). Si
-        sigue destacado, los días se suman al final; si no, corren desde hoy."""
+        """Lo llaman un pago confirmado (CompraDestacado.confirmar_pago) y, desde
+        el 28-12-2026, el premio de un referido (accounts/referidos.py). Si sigue
+        destacado, los días se suman al final; si no, corren desde hoy."""
         ahora = ahora or timezone.now()
         sigue = self.is_featured and self.destacado_hasta and self.destacado_hasta > ahora
         desde = self.destacado_hasta if sigue else ahora

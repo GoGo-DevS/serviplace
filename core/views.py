@@ -231,6 +231,8 @@ def para_profesionales(request):
         {
             'grupos': grupos,
             'anio_actual': timezone.localdate().year,
+            # 28-12-2026: el enlace de referido apunta acá; el código sigue al registro.
+            'ref_code': request.GET.get('ref', '').strip()[:40],
             'page_title': 'Para profesionales independientes y recién titulados | SERVIPLACE',
             'meta_description': (
                 'Kinesiólogos, psicólogos, nutricionistas, profes particulares y más: crea tu perfil gratis, '

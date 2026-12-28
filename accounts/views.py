@@ -18,7 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from core.antispam import excede_limite_ip, ip_cliente
-from directory import destacar, instagram, resenas
+from directory import destacar, instagram, reclamos, resenas
 from directory.forms import ProviderReportForm
 from directory import contenido
 from directory.models import (CarruselPublicado, CompraDestacado, HistoriaDiaria, HistoriaInstagram, Provider,
@@ -28,7 +28,7 @@ from leads.registro import registrar
 
 from .cv import ACEPTA, CVIlegible, extraer_texto, proponer_perfil
 from .forms import LoginForm, ProviderForm, RegisterForm, formatear_telefono, MAX_FOTOS
-from . import correo_semanal
+from . import correo_semanal, invitar, referidos
 from .models import LoginAttempt, ResumenSemanal, TrabajoReportado, UserProfile
 
 
@@ -76,6 +76,12 @@ class LoginThrottledView(LoginView):
 def register(request):
     ref_code = request.GET.get('ref', '') or request.POST.get('ref', '')
     if request.user.is_authenticated:
+        # 28-12-2026: la invitación a reclamar lleva al registro con ?next= a
+        # "Reclamar"; si quien la abre ya tiene cuenta, va directo ahí.
+        siguiente = request.GET.get('next', '')
+        if siguiente and url_has_allowed_host_and_scheme(
+                siguiente, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+            return redirect(siguiente)
         # Quien ya creó la cuenta pero no alcanzó a publicar sigue en el paso 2.
         if not Provider.objects.filter(owner=request.user).exists():
             return redirect('accounts:provider_create')
@@ -147,6 +153,10 @@ def dashboard(request):
         'my_providers': my_providers,
         'profile': profile,
         'tu_semana': tu_semana,
+        # 28-12-2026: el programa de referidos con premio (accounts/referidos.py).
+        'referidos': referidos.resumen(request.user),
+        'url_referido': referidos.url_referido(profile),
+        'destacadas': [p for p in my_providers if p.destacado_vigente and p.destacado_hasta],
         'claims': claims,
         'total_views': total_views,
         'total_clicks': total_clicks,
@@ -456,6 +466,13 @@ def comprobaciones(request):
             Provider.objects.filter(pk=provider.pk).update(**{campo: timezone.now() if dar else None})
             messages.success(request, f'{"Listo" if dar else "Quitado"}: {provider.business_name}.')
             if campo == 'whatsapp_confirmado_en' and dar:
+                # 28-12-2026: si esta persona llegó con el enlace de un colega,
+                # el colega gana sus días de destacado (accounts/referidos.py).
+                premio = referidos.premiar(Provider.objects.get(pk=provider.pk))
+                if premio:
+                    quien, fichas = premio
+                    messages.success(request, f'Referido: {quien.username} gana {referidos.DIAS_POR_REFERIDO} días '
+                                              f'de destacado ({", ".join(f.business_name for f in fichas)}).')
                 # 09-12-2026: confirmar el WhatsApp es cuando Diego ya miró la
                 # ficha; si el profesional lo autorizó, su historia sale ahora.
                 _avisar_historia(request, Provider.objects.get(pk=provider.pk))
@@ -750,4 +767,63 @@ def hazte_verificado(request):
         'perfil': perfil,
         'page_title': 'Perfil Verificado | ServiPlace',
         'meta_description': 'Qué es el perfil verificado de ServiPlace, qué incluye y cómo se obtiene.',
+    })
+
+
+# ---- Invitar a reclamar (28-12-2026; ver accounts/invitar.py) -------------
+
+@login_required
+def invitar_reclamar(request):
+    """Los perfiles importados de Google Maps, para invitar a sus dueños por
+    WhatsApp de a pocos por día, y los reclamos por aprobar. Solo el equipo."""
+    if not request.user.is_staff:
+        raise Http404
+    categoria = request.GET.get('rubro', '') or request.POST.get('rubro', '')
+    comuna = request.GET.get('comuna', '') or request.POST.get('comuna', '')
+    filtros = {k: v for k, v in (('rubro', categoria), ('comuna', comuna)) if v}
+    volver = reverse('accounts:invitar') + (f'?{urlencode(filtros)}' if filtros else '')
+    if request.method == 'POST':
+        accion = request.POST.get('accion', '')
+        pk = request.POST.get('perfil', '')
+        provider = (Provider.objects.filter(pk=pk, owner__isnull=True).select_related('commune').first()
+                    if pk.isdigit() else None)
+        if accion == 'whatsapp' and provider and not provider.no_contactar:
+            url = invitar.url_whatsapp(provider)
+            # Se marca al abrir su WhatsApp: así no se le escribe dos veces.
+            Provider.objects.filter(pk=provider.pk, invitado_a_reclamar_en__isnull=True).update(
+                invitado_a_reclamar_en=timezone.now())
+            if url:
+                return redirect(url)
+            messages.error(request, f'{provider.business_name}: no tiene un celular al que escribirle.')
+        elif accion == 'no_contactar' and provider:
+            Provider.objects.filter(pk=provider.pk).update(no_contactar=True)
+            messages.success(request, f'{provider.business_name}: no se le vuelve a escribir.')
+        elif accion == 'aprobar':
+            rid = request.POST.get('reclamo', '')
+            reporte = (ProviderReport.objects.filter(pk=rid, kind=ProviderReport.CLAIM).select_related(
+                'provider', 'claimant').first() if rid.isdigit() else None)
+            if reporte and reclamos.aprobar(reporte, request.user):
+                messages.success(request, f'Aprobado: {reporte.provider.business_name} ya es de '
+                                          f'{reporte.claimant.username} y se ve en el sitio.')
+            else:
+                messages.error(request, 'Ese reclamo ya estaba resuelto o el perfil ya tiene dueño.')
+        return redirect(volver)
+
+    lista, sin_movil = invitar.candidatos(categoria, comuna)
+    pendientes = invitar.por_invitar()
+    rubros = (pendientes.exclude(category__isnull=True).values('category__slug', 'category__name')
+              .annotate(n=Count('id')).order_by('category__name'))
+    comunas = (pendientes.values('commune__slug', 'commune__name').annotate(n=Count('id'))
+               .order_by('commune__name'))
+    invitados = (Provider.objects.filter(invitado_a_reclamar_en__isnull=False)
+                 .select_related('category', 'commune', 'owner').order_by('-invitado_a_reclamar_en')[:40])
+    reclamos_pendientes = (ProviderReport.objects.filter(kind=ProviderReport.CLAIM, resolved_at__isnull=True,
+                                                         provider__owner__isnull=True)
+                           .select_related('provider', 'claimant').order_by('created_at'))
+    return render(request, 'accounts/invitar.html', {
+        'lista': lista[:60], 'total': len(lista), 'sin_movil': sin_movil,
+        'rubros': rubros, 'comunas': comunas, 'rubro': categoria, 'comuna': comuna,
+        'hoy': invitar.invitados_hoy(), 'tope': invitar.TOPE_DIARIO,
+        'invitados': invitados, 'reclamos': reclamos_pendientes,
+        'page_title': 'Invitar a reclamar | ServiPlace', 'robots': 'noindex',
     })

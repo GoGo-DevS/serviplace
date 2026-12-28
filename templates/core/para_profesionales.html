@@ -11,7 +11,7 @@
         <h1 class="mt-3 mb-3">Te titulaste. Ahora te faltan <span style="color:var(--sp-blue-mid)">clientes</span>, no otro portal de empleos.</h1>
         <p class="lead mb-3">LinkedIn y las bolsas de trabajo te ponen a competir por un contrato. Si atiendes por tu cuenta, lo que necesitas es una página profesional que puedas compartir y que te encuentren en tu comuna. Crea tu perfil gratis y recibe consultas directo en tu WhatsApp.</p>
         <div class="d-flex flex-wrap gap-2 mt-4">
-          <a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}?desde=landing">Crear mi perfil gratis</a>
+          <a class="btn btn-primary btn-lg" href="{% url 'accounts:register' %}?desde=landing{% if ref_code %}&amp;ref={{ ref_code|urlencode }}{% endif %}">Crear mi perfil gratis</a>
           <a class="btn btn-outline-primary btn-lg" href="#ejemplo">Ver un perfil de ejemplo</a>
         </div>
         <p class="mt-3 mb-0" style="font-size:.88rem;color:var(--sp-muted)">Sin comisión · Sin aprobación previa · Listo en 5 minutos</p>
@@ -172,7 +172,7 @@
       <h2>Tu perfil queda listo para compartir hoy</h2>
       <p>Gratis, sin comisión y en cinco minutos.</p>
     </div>
-    <a class="btn btn-light btn-lg" href="{% url 'accounts:register' %}?desde=landing" style="position:relative;z-index:1;flex-shrink:0">Crear mi perfil gratis →</a>
+    <a class="btn btn-light btn-lg" href="{% url 'accounts:register' %}?desde=landing{% if ref_code %}&amp;ref={{ ref_code|urlencode }}{% endif %}" style="position:relative;z-index:1;flex-shrink:0">Crear mi perfil gratis →</a>
   </div>
 </section>
 {% endblock %}

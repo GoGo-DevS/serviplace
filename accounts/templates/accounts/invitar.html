@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% comment %}Solo staff (28-12-2026). Los importados de Google Maps no se muestran sin permiso de su dueño: aquí se le escribe a cada uno UNA vez, de a pocos por día, y quien dice que no sale de la lista.{% endcomment %}
+{% block content %}
+<section class="page-header">
+  <div class="container py-4">
+    <h1 class="h2 mb-1">Invitar a reclamar</h1>
+    <p class="text-muted mb-0">Negocios cargados desde Google Maps que no se muestran hasta que su dueño reclama la ficha. El botón abre su WhatsApp con el mensaje y el enlace listos; tú lo revisas y lo envías.</p>
+  </div>
+</section>
+
+<section class="container py-4 comprobaciones">
+  {% if reclamos %}
+  <div class="detail-block" id="reclamos">
+    <h2>Reclamos por aprobar <small class="text-muted">{{ reclamos|length }}</small></h2>
+    <p class="form-text">Antes de aprobar, confirma por el WhatsApp del perfil que quien reclama es el dueño. Al aprobar, la ficha pasa a ser suya y se ve en el sitio.</p>
+    {% for r in reclamos %}
+    <div class="comprobacion-fila">
+      <div><b>{{ r.provider.business_name }}</b> <span class="text-muted">· reclamado por {{ r.claimant.username|default:"sin cuenta" }} ({{ r.reporter_contact }}) el {{ r.created_at|date:"d-m H:i" }}</span>
+        {% if r.spam_flag %}<br><span class="text-danger">El antispam lo marcó: {{ r.spam_reasons }}</span>{% endif %}
+        {% if r.message %}<br><span class="text-muted">{{ r.message|truncatechars:160 }}</span>{% endif %}</div>
+      <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="aprobar"><input type="hidden" name="reclamo" value="{{ r.pk }}">
+        <button class="btn btn-primary btn-sm" type="submit">Aprobar</button></form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="detail-block" id="por-invitar">
+    <h2>Por invitar <small class="text-muted">{{ total }}</small></h2>
+    <p class="form-text">Hoy llevas <b>{{ hoy }}</b> de {{ tope }}. Más de {{ tope }} mensajes al día a gente que no te tiene agendado arriesga que Meta bloquee el WhatsApp. Primero salen los rubros que más se buscaron en los últimos 30 días.{% if sin_movil %} {{ sin_movil }} quedan fuera porque su número es fijo.{% endif %}</p>
+    <form method="get" class="d-flex flex-wrap gap-2 mb-3">
+      <select name="rubro" class="form-select form-select-sm" style="max-width:260px" aria-label="Rubro">
+        <option value="">Todos los rubros</option>
+        {% for r in rubros %}<option value="{{ r.category__slug }}"{% if r.category__slug == rubro %} selected{% endif %}>{{ r.category__name }} ({{ r.n }})</option>{% endfor %}
+      </select>
+      <select name="comuna" class="form-select form-select-sm" style="max-width:220px" aria-label="Comuna">
+        <option value="">Todas las comunas</option>
+        {% for c in comunas %}<option value="{{ c.commune__slug }}"{% if c.commune__slug == comuna %} selected{% endif %}>{{ c.commune__name }} ({{ c.n }})</option>{% endfor %}
+      </select>
+      <button class="btn btn-outline-primary btn-sm" type="submit">Filtrar</button>
+    </form>
+    {% for p in lista %}
+    <div class="comprobacion-fila" data-fila>
+      <div><b>{{ p.business_name }}</b> <span class="text-muted">· {{ p.category.name }} · {{ p.commune.name }}{% if p.busquedas %} · {{ p.busquedas }} búsqueda{{ p.busquedas|pluralize }} del rubro{% endif %}</span></div>
+      <div class="d-flex gap-2">
+        <form method="post" target="_blank" data-invitar>{% csrf_token %}<input type="hidden" name="accion" value="whatsapp"><input type="hidden" name="perfil" value="{{ p.pk }}">
+          {% if rubro %}<input type="hidden" name="rubro" value="{{ rubro }}">{% endif %}{% if comuna %}<input type="hidden" name="comuna" value="{{ comuna }}">{% endif %}
+          <button class="btn btn-success btn-sm" type="submit">Abrir su WhatsApp</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="no_contactar"><input type="hidden" name="perfil" value="{{ p.pk }}">
+          {% if rubro %}<input type="hidden" name="rubro" value="{{ rubro }}">{% endif %}{% if comuna %}<input type="hidden" name="comuna" value="{{ comuna }}">{% endif %}
+          <button class="btn btn-outline-secondary btn-sm" type="submit">No escribirle</button></form>
+      </div>
+    </div>
+    {% empty %}<p class="mb-0 text-muted">No queda nadie por invitar con este filtro.</p>{% endfor %}
+    {% if total > lista|length %}<p class="form-text mt-2 mb-0">Se muestran {{ lista|length }} de {{ total }}. Filtra por rubro o comuna para ver otros.</p>{% endif %}
+  </div>
+
+  {% if invitados %}
+  <div class="detail-block" id="invitados">
+    <h2>Ya invitados</h2>
+    <p class="form-text">Se marca al abrir su WhatsApp, no al enviarlo: si cerraste el chat sin mandar, no se le vuelve a mostrar.</p>
+    {% for p in invitados %}
+    <div class="comprobacion-fila">
+      <div><b>{{ p.business_name }}</b> <span class="text-muted">· {{ p.commune.name }} · {{ p.invitado_a_reclamar_en|date:"d-m H:i" }}</span></div>
+      <span class="badge {% if p.owner_id %}bg-success{% elif p.no_contactar %}bg-secondary{% else %}bg-light text-dark{% endif %}">{% if p.owner_id %}Reclamó: ya se ve en el sitio{% elif p.no_contactar %}No escribirle{% else %}Sin respuesta{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+<script>
+  // La fila se quita al abrir el WhatsApp (el envío va a otra pestaña): así no se abre dos veces.
+  document.querySelectorAll('form[data-invitar]').forEach(function (f) {
+    f.addEventListener('submit', function () { setTimeout(function () { var fila = f.closest('[data-fila]'); if (fila) fila.remove(); }, 50); });
+  });
+</script>
+{% endblock %}

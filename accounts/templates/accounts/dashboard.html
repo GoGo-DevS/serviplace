@@ -175,10 +175,13 @@
     <div class="col-lg-4">
       <!-- Referidos -->
       <div class="referral-box mb-3">
-        <h4>Tu enlace de referido</h4>
-        <p style="font-size:.85rem;color:var(--sp-muted);margin-bottom:.65rem">Comparte este enlace y gana visibilidad cuando alguien se registre con tu código.</p>
-        <code class="referral-url">{{ request.scheme }}://{{ request.get_host }}{% url 'accounts:register' %}?ref={{ profile.referral_code }}</code>
-        <button class="btn btn-sm btn-outline-primary" type="button" data-copiar="{{ request.scheme }}://{{ request.get_host }}{% url 'accounts:register' %}?ref={{ profile.referral_code }}">Copiar enlace</button>
+        {% comment %}28-12-2026: el premio existe de verdad (accounts/referidos.py). Antes decía "gana visibilidad" y no daba nada.{% endcomment %}
+        <h4>Invita a un colega y sal destacado</h4>
+        <p style="font-size:.85rem;color:var(--sp-muted);margin-bottom:.65rem">Por cada colega que publique su ficha con tu enlace y confirme su WhatsApp, tu ficha sale <b>destacada {{ referidos.dias_por_referido }} días</b>: primera en los listados y, si tiene foto, en el inicio de ServiPlace.</p>
+        <code class="referral-url">{{ url_referido }}</code>
+        <button class="btn btn-sm btn-outline-primary" type="button" data-copiar="{{ url_referido }}">Copiar enlace</button>
+        {% if referidos.registrados %}<p style="font-size:.85rem;margin:.65rem 0 0">Se registraron <b>{{ referidos.registrados }}</b> con tu enlace · publicaron {{ referidos.publicados }} · ganaste {{ referidos.dias_ganados }} día{{ referidos.dias_ganados|pluralize }} de destacado.</p>{% endif %}
+        {% for p in destacadas %}<p style="font-size:.85rem;margin:.4rem 0 0">{{ p.business_name }} sale destacada hasta el {{ p.destacado_hasta|date:"d-m-Y" }}.</p>{% endfor %}
       </div>
 
       <!-- Hazte verificado -->
