@@ -20,7 +20,9 @@ from django.views.decorators.http import require_POST
 from core.antispam import excede_limite_ip, ip_cliente
 from directory import destacar, instagram, resenas
 from directory.forms import ProviderReportForm
-from directory.models import CompraDestacado, HistoriaDiaria, HistoriaInstagram, Provider, ProviderReport, Resena
+from directory import contenido
+from directory.models import (CarruselPublicado, CompraDestacado, HistoriaDiaria, HistoriaInstagram, Provider,
+                              ProviderReport, Resena)
 from leads.models import LeadEvent
 from leads.registro import registrar
 
@@ -439,7 +441,11 @@ def comprobaciones(request):
         if request.POST.get('accion') == 'historia_del_dia':
             # 11-12-2026: el botón de "Historia del día", por si el reloj no llamó.
             _avisar_historia_del_dia(request)
-            return redirect('accounts:comprobaciones')
+            return redirect(reverse('accounts:comprobaciones') + '#historia-del-dia')
+        if request.POST.get('accion') == 'carrusel':
+            # 27-12-2026: publica ya el siguiente carrusel del feed.
+            _avisar_carrusel(request)
+            return redirect(reverse('accounts:comprobaciones') + '#carruseles')
         if request.POST.get('accion') == 'historia' and provider:
             # El botón de "Historias de Instagram por publicar": reintenta aunque
             # ya se hayan gastado los intentos automáticos.
@@ -502,7 +508,14 @@ def comprobaciones(request):
                                  .exclude(historia_ig__media_id__gt='').select_related('historia_ig')),
         'historias_publicadas': (HistoriaInstagram.objects.exclude(media_id='').select_related('provider')
                                  .order_by('-publicada_en')[:10]),
-        'historias_del_dia': HistoriaDiaria.objects.select_related('provider')[:7],
+        'turnos_de_hoy': _turnos_de_hoy(),
+        'historias_del_dia': HistoriaDiaria.objects.exclude(fecha=timezone.localdate())
+                                                   .select_related('provider')[:10],
+        'carrusel_siguiente': _carrusel_siguiente(),
+        'carruseles_publicados': CarruselPublicado.objects.exclude(media_id='')[:10],
+        'carruseles_que_quedan': sum(1 for c in contenido.CARRUSELES if c['slug'] not in set(
+            CarruselPublicado.objects.exclude(media_id='').values_list('slug', flat=True))),
+        'carruseles_activos': settings.IG_CARRUSELES,
         'resenas_por_revisar': Resena.objects.filter(estado=Resena.PENDIENTE).select_related('provider'),
         'compras_pendientes': CompraDestacado.objects.filter(estado=CompraDestacado.PENDIENTE)
                                                      .select_related('provider'),
@@ -512,7 +525,7 @@ def comprobaciones(request):
         'siguiente_del_dia': (instagram.candidatas_del_dia() or [None])[0],
         'dias_entre_historias': instagram.DIAS_ENTRE_HISTORIAS,
         'horario_del_dia': instagram.HORARIO_DEL_DIA,
-        'hora_de_la_historia': instagram.HORA_DE_LA_HISTORIA,
+        'turnos': instagram.TURNOS,
         'url_reloj': request.build_absolute_uri(
             reverse('directory:historia_del_dia_reloj', args=[instagram.clave_del_reloj()])),
         'url_rnpi': 'https://rnpi.superdesalud.gob.cl/',
@@ -591,17 +604,49 @@ def _wa_digitos(numero):
     return digitos if len(digitos) == 11 and digitos.startswith('569') else ''
 
 
+def _turnos_de_hoy():
+    """Los cinco turnos de hoy para comprobaciones: hora, fila (o None) y el tip."""
+    filas = {d.turno: d for d in HistoriaDiaria.objects.filter(fecha=timezone.localdate()).select_related('provider')}
+    return [{'hora': hora, 'dia': filas.get(i), 'tip': contenido.tip(filas[i].tip) if i in filas and filas[i].tip
+             else None} for i, hora in enumerate(instagram.TURNOS)]
+
+
+def _carrusel_siguiente():
+    c = instagram.carrusel_pendiente(forzar=True)
+    return {**c, 'laminas': range(1, contenido.total_laminas(c) + 1)} if c else None
+
+
+def _avisar_carrusel(request):
+    if not instagram.configurado():
+        messages.error(request, 'Instagram no está conectado.')
+        return
+    c = instagram.carrusel_pendiente(forzar=True)
+    if c is None:
+        messages.info(request, 'No hay carrusel para publicar: o se está publicando uno, o ya salieron todos.')
+        return
+    if settings.IG_PUBLICAR_EN_HILO:
+        instagram.publicar_carrusel_en_segundo_plano(forzar=True)
+        messages.info(request, f'Publicando el carrusel "{c["titulo"]}". En uno o dos minutos recarga esta página.')
+        return
+    fila, ahora = instagram.publicar_carrusel(forzar=True)
+    if ahora:
+        messages.success(request, f'Carrusel publicado: {c["titulo"]}.')
+    else:
+        messages.error(request, f'El carrusel no salió: {fila.error if fila else "nada que publicar"}.')
+
+
 def _avisar_historia_del_dia(request):
     if not instagram.configurado():
         messages.error(request, 'Instagram no está conectado.')
         return
-    dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
-    if dia and dia.publicada:
-        messages.info(request, f'La historia de hoy ya salió: {dia.provider}.')
+    hoy = list(HistoriaDiaria.objects.filter(fecha=timezone.localdate()))
+    en_curso = next((d for d in hoy if d.publicandose()), None)
+    if en_curso:
+        messages.info(request, f'Se está publicando una historia desde las '
+                               f'{timezone.localtime(en_curso.publicando_desde):%H:%M}. Recarga en uno o dos minutos.')
         return
-    if dia and dia.publicandose():
-        messages.info(request, f'La historia de hoy se está publicando desde las '
-                               f'{timezone.localtime(dia.publicando_desde):%H:%M}. Recarga en uno o dos minutos.')
+    if instagram.turno_pendiente(forzar=True) is None:
+        messages.info(request, f'Ya salieron las {len(instagram.TURNOS)} historias de hoy.')
         return
     if settings.IG_PUBLICAR_EN_HILO:
         instagram.publicar_del_dia_en_segundo_plano(forzar=True)
@@ -609,7 +654,7 @@ def _avisar_historia_del_dia(request):
         return
     dia, ahora = instagram.publicar_historia_del_dia(forzar=True)
     if ahora:
-        messages.success(request, f'Historia del día publicada: {dia.provider}.')
+        messages.success(request, f'Historia del día publicada: {dia.provider or contenido.tip(dia.tip)["titulo"]}.')
     else:
         messages.error(request, f'La historia del día no salió: {dia.error if dia else "Instagram no está conectado"}.')
 

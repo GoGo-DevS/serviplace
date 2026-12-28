@@ -2,9 +2,10 @@
 
 Diego: "quiero que diariamente se publiquen historias". La URL del reloj
 necesita que alguien cree a mano el trabajo en cron-job.org; sin él no sale
-ninguna. Ahora, desde HORA_DE_LA_HISTORIA, la primera
-visita del día (de una persona o de un bot, da igual) lanza la publicación en
-otro hilo. La URL del reloj sigue sirviendo de respaldo.
+ninguna. Ahora, cuando llega la hora de un turno (instagram.TURNOS), la
+primera visita (de una persona o de un bot, da igual) lanza la publicación en
+otro hilo. La URL del reloj sigue sirviendo de respaldo. Desde el 27-12-2026
+lanza también el carrusel del feed los días que toca (instagram.DIAS_CARRUSEL).
 
 Barato: cada proceso mira la base como mucho una vez cada REVISAR_CADA
 segundos; el resto de las visitas no hace nada. Nunca rompe una visita: si
@@ -24,6 +25,7 @@ REVISAR_CADA = 10 * 60
 _candado = threading.Lock()
 _proxima_revision = 0.0
 _hilo = None
+_hilo_carrusel = None
 
 
 def revisar_historia_del_dia():
@@ -39,14 +41,24 @@ def revisar_historia_del_dia():
         if _hilo is not None and _hilo.is_alive():
             return None
     from directory import instagram
-    from directory.models import HistoriaDiaria
-    if not instagram.configurado() or not instagram.toca_publicar_sola():
+    if not instagram.configurado():
         return None
-    dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
-    if dia and (dia.publicada or dia.publicandose() or dia.intentos >= HistoriaDiaria.MAX_INTENTOS):
+    _revisar_carrusel(instagram)
+    if instagram.turno_pendiente() is None:
         return None
     _hilo = instagram.publicar_del_dia_en_segundo_plano()
     return _hilo
+
+
+def _revisar_carrusel(instagram):
+    global _hilo_carrusel
+    if _hilo_carrusel is not None and _hilo_carrusel.is_alive():
+        return
+    try:
+        if instagram.carrusel_pendiente() is not None:
+            _hilo_carrusel = instagram.publicar_carrusel_en_segundo_plano()
+    except Exception:
+        logger.exception('No se pudo revisar el carrusel del día')
 
 
 class HistoriaDelDiaMiddleware:

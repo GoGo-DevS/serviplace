@@ -5,7 +5,8 @@ historias de @serviplace.cl, rotando entre las que marcaron la casilla. Lo que
 se prueba aquí es lo que, si falla, se nota afuera:
 
 - solo salen fichas que marcaron la casilla, con WhatsApp confirmado y públicas;
-- sale UNA por día aunque el reloj llame varias veces;
+- cada uno de los cinco turnos (instagram.TURNOS) sale una vez aunque el reloj
+  llame varias veces, y si no hay ficha sale un tip (27-12-2026);
 - va primero la que lleva más tiempo sin salir, y ninguna se repite antes de
   DIAS_ENTRE_HISTORIAS;
 - la URL del reloj no publica sin la clave ni fuera de horario.
@@ -23,7 +24,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from directory import instagram, middleware
+from directory import contenido, instagram, middleware
 from directory.models import (Category, Commune, CredencialInstagram, HistoriaDiaria, HistoriaInstagram, Provider,
                               Region)
 from directory.tests_historias_ig import CONECTADO, InstagramFalso
@@ -85,9 +86,12 @@ class HistoriaDelDia(TestCase):
         self._ficha('Sin WhatsApp confirmado', confirmado=False)
         self._ficha('Apagada', is_active=False)
         (dia, ahora), falso = self._publicar()
-        self.assertFalse(ahora)
-        self.assertEqual(falso.llamadas, [])
-        self.assertIn('Ninguna ficha', dia.error)
+        # Ninguna puede salir: el turno saca un tip, nunca una de esas fichas.
+        self.assertTrue(ahora)
+        self.assertIsNone(dia.provider)
+        self.assertEqual(dia.tip, contenido.TIPS[0]['slug'])
+        self.assertTrue(all('/historias/tip/' in (d.get('image_url') or d.get('video_url') or '/historias/tip/')
+                            for d in falso.contenedores()))
         buena = self._ficha('Con todo')
         HistoriaDiaria.objects.all().delete()
         (dia, ahora), falso = self._publicar()
@@ -126,17 +130,19 @@ class HistoriaDelDia(TestCase):
         ficha = self._ficha('Única')
         self._ya_salio(ficha, instagram.DIAS_ENTRE_HISTORIAS - 1)
         (dia, ahora), falso = self._publicar()
-        self.assertFalse(ahora)
-        self.assertEqual(falso.llamadas, [])
+        self.assertTrue(ahora)
+        self.assertIsNone(dia.provider)  # salió un tip en su lugar
+        self.assertTrue(dia.tip)
         HistoriaDiaria.objects.filter(fecha=HOY).delete()
         HistoriaDiaria.objects.filter(provider=ficha).update(
             publicada_en=MEDIODIA - timezone.timedelta(days=instagram.DIAS_ENTRE_HISTORIAS, hours=1))
         (dia, ahora), falso = self._publicar()
         self.assertTrue(ahora)
+        self.assertEqual(dia.provider, ficha)
 
     # --- Una por día -------------------------------------------------------------
 
-    def test_una_sola_por_dia_aunque_el_reloj_llame_dos_veces(self):
+    def test_dos_llamadas_seguidas_no_publican_dos_historias(self):
         self._ficha('Una')
         self._ficha('Otra')
         (dia, ahora), _ = self._publicar()
@@ -154,15 +160,17 @@ class HistoriaDelDia(TestCase):
         self.assertEqual(dia.provider, primera)
         self.assertIn('HTTP 500', dia.error)
         for _ in range(HistoriaDiaria.MAX_INTENTOS - 1):
-            self._publicar(InstagramFalso(falla_publicar=True))
-        (dia, ahora), falso = self._publicar()
-        self.assertFalse(ahora)
-        self.assertEqual(falso.llamadas, [])
+            (dia, _), _ = self._publicar(InstagramFalso(falla_publicar=True))
+            self.assertEqual((dia.turno, dia.provider), (0, primera))
         self.assertEqual(dia.intentos, HistoriaDiaria.MAX_INTENTOS)
-        # El botón de comprobaciones reintenta igual, con la misma ficha.
+        # Gastados los intentos, el siguiente turno sale con otra ficha.
+        (dia, ahora), _ = self._publicar()
+        self.assertTrue(ahora)
+        self.assertEqual((dia.turno, dia.provider.business_name), (1, 'Segunda'))
+        # El botón de comprobaciones reintenta el turno que no salió, con la misma ficha.
         (dia, ahora), _ = self._publicar(forzar=True)
         self.assertTrue(ahora)
-        self.assertEqual(dia.provider, primera)
+        self.assertEqual((dia.turno, dia.provider), (0, primera))
 
     def test_sin_instagram_conectado_no_hace_nada(self):
         self._ficha('Una')
@@ -232,12 +240,15 @@ class HistoriaDelDia(TestCase):
         self.assertFalse(ahora)
         self.assertIn('No se pudo saber si salió', dia.error)
         self.assertEqual(dia.intentos, HistoriaDiaria.MAX_INTENTOS)
+        # Lo automático no la reintenta: el turno siguiente saca otra cosa (un tip).
         (dia, ahora), falso = self._publicar()
-        self.assertFalse(ahora)
-        self.assertEqual(falso.llamadas, [])
+        self.assertEqual((dia.turno, dia.provider), (1, None))
+        self.assertTrue(HistoriaDiaria.objects.get(fecha=HOY, turno=0).provider)
         # Diego mira @serviplace.cl y, si no salió, aprieta el botón.
         (dia, ahora), _ = self._publicar(forzar=True)
         self.assertTrue(ahora)
+        self.assertEqual(dia.turno, 0)
+        self.assertEqual(dia.provider.business_name, 'Una')
 
     # --- La URL del reloj ---------------------------------------------------------
 
@@ -256,7 +267,7 @@ class HistoriaDelDia(TestCase):
         self.assertEqual(r.json()['estado'], 'publicada')
         self.assertEqual(len(falso.publicaciones()), 1)
         r, falso = self._reloj()
-        self.assertEqual(r.json()['estado'], 'ya salió la de hoy')
+        self.assertEqual(r.json()['estado'], 'nada pendiente (1 de 5 salieron hoy)')
         self.assertEqual(falso.llamadas, [])
 
     def test_el_reloj_sin_la_clave_no_existe(self):
@@ -292,11 +303,11 @@ class HistoriaDelDia(TestCase):
         jefe = User.objects.create_user('jefe', password='clave-larga-de-verdad-99', is_staff=True)
         self.client.force_login(jefe)
         r = self.client.get(reverse('accounts:comprobaciones'))
-        self.assertContains(r, f'Publicándose desde las {timezone.localtime(hoy.publicando_desde):%H:%M}')
+        self.assertContains(r, f'publicándose desde las {timezone.localtime(hoy.publicando_desde):%H:%M}')
         falso = InstagramFalso()
         with mock.patch.object(instagram, '_llamar', falso):
             r = self.client.post(reverse('accounts:comprobaciones'), {'accion': 'historia_del_dia'}, follow=True)
-        self.assertContains(r, 'se está publicando desde las')
+        self.assertContains(r, 'Se está publicando una historia desde las')
         self.assertEqual(falso.llamadas, [])
 
     def test_la_clave_sale_de_secret_key(self):
@@ -314,8 +325,8 @@ class HistoriaDelDia(TestCase):
         jefe = User.objects.create_user('jefe', password='clave-larga-de-verdad-99', is_staff=True)
         self.client.force_login(jefe)
         r = self.client.get(reverse('accounts:comprobaciones'))
-        self.assertContains(r, 'Historia del día')
-        self.assertContains(r, 'Le toca:</b> Gásfiter Juan')
+        self.assertContains(r, 'Historias del día')
+        self.assertContains(r, 'Le toca a la siguiente ficha:</b> Gásfiter Juan')
         self.assertContains(r, instagram.clave_del_reloj())
         falso = InstagramFalso()
         with mock.patch.object(instagram, '_llamar', falso), mock.patch.object(time, 'sleep'):
@@ -375,13 +386,19 @@ class HistoriaDelDiaSola(TestCase):
         dia = HistoriaDiaria.objects.get(fecha=HOY)
         self.assertTrue(dia.publicada)
         self.assertEqual(dia.provider, ficha)
-        # Más visitas el mismo día no publican otra, ni pasado el intervalo.
+        # Otra visita enseguida no publica otra; tampoco pasado el intervalo si no
+        # hay ESPACIO_ENTRE_HISTORIAS desde la anterior.
         r, hilo, _ = self._visitar(publica=True)
         hilo.assert_not_called()
         self._de_nuevo()
-        r, hilo, _ = self._visitar(hora=18, publica=True)
+        r, hilo, _ = self._visitar(hora=12, minuto=30, publica=True)
         hilo.assert_not_called()
-        self.assertEqual(HistoriaDiaria.objects.count(), 1)
+        # A las 18 sale el turno siguiente (la ficha ya salió hoy: va un tip).
+        self._de_nuevo()
+        r, hilo, _ = self._visitar(hora=18, publica=True)
+        hilo.assert_called_once_with()
+        self.assertEqual(list(HistoriaDiaria.objects.order_by('turno').values_list('turno', 'provider', 'tip')),
+                         [(0, ficha.pk, ''), (1, None, contenido.TIPS[0]['slug'])])
 
     def test_si_fallo_la_reintenta_en_la_siguiente_revision(self):
         self._ficha('Una')
@@ -401,9 +418,9 @@ class HistoriaDelDiaSola(TestCase):
             self.assertIsNone(middleware.revisar_historia_del_dia())
         self.assertGreater(middleware._proxima_revision, time.monotonic() + middleware.REVISAR_CADA - 60)
 
-    def test_antes_de_las_12_y_desde_las_21_no(self):
+    def test_antes_de_las_10_y_desde_las_21_no(self):
         self._ficha('Una')
-        for hora in (4, 10, 11, 21, 23):
+        for hora in (4, 8, 9, 21, 23):
             self._de_nuevo()
             r, hilo, _ = self._visitar(hora=hora, minuto=30)
             hilo.assert_not_called()
@@ -420,6 +437,8 @@ class HistoriaDelDiaSola(TestCase):
         for datos in casos:
             HistoriaDiaria.objects.all().delete()
             HistoriaDiaria.objects.create(fecha=HOY, provider=ficha, **datos)
+            if 'intentos' in datos:  # los dos turnos vencidos a las 12:05 sin intentos
+                HistoriaDiaria.objects.create(fecha=HOY, turno=1, tip='x', **datos)
             self._de_nuevo()
             r, hilo, _ = self._visitar()
             hilo.assert_not_called()

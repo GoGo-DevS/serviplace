@@ -16,7 +16,7 @@ from leads.registro import es_bot, es_de_la_casa, registrar, sanear_busqueda
 
 from core import guias
 
-from . import indexables, instagram, seo
+from . import contenido, indexables, instagram, seo
 from .busqueda import rubros_de_la_busqueda
 from .catalogo import categorias_por_grupo, grupos_de, perfiles_por_rubro
 from .historia import dibujar as dibujar_historia
@@ -427,31 +427,65 @@ def historia(request, slug):
     return respuesta
 
 
+def _imagen_de_contenido(jpeg, nombre, version):
+    respuesta = HttpResponse(jpeg, content_type='image/jpeg')
+    respuesta['Cache-Control'] = f'public, max-age={86400 if version == str(contenido.DISENO) else 300}'
+    respuesta['Content-Disposition'] = f'inline; filename="serviplace-{nombre}.jpg"'
+    respuesta['X-Robots-Tag'] = 'noindex'
+    return respuesta
+
+
+def historia_tip(request, slug):
+    """Una historia informativa (directory/contenido.py), en JPEG. Instagram la
+    baja de aquí al publicarla."""
+    tip = contenido.tip(slug)
+    if tip is None:
+        raise Http404
+    clave = f'tip:{slug}:{contenido.DISENO}'
+    imagen = cache.get(clave)
+    if imagen is None:
+        imagen = contenido.dibujar_tip(tip)
+        cache.set(clave, imagen, 60 * 60 * 24)
+    return _imagen_de_contenido(imagen, f'tip-{slug}', request.GET.get('v'))
+
+
+def carrusel_lamina(request, slug, n):
+    """La lámina n (desde 1) de un carrusel del feed, en JPEG 1080x1350."""
+    c = contenido.carrusel(slug)
+    if c is None or not 1 <= n <= contenido.total_laminas(c):
+        raise Http404
+    clave = f'carrusel:{slug}:{n}:{contenido.DISENO}'
+    imagen = cache.get(clave)
+    if imagen is None:
+        imagen = contenido.dibujar_lamina(c, n)
+        cache.set(clave, imagen, 60 * 60 * 24)
+    return _imagen_de_contenido(imagen, f'{slug}-{n}', request.GET.get('v'))
+
+
 @csrf_exempt
 def historia_del_dia_reloj(request, clave):
-    """La llama cron-job.org (11-12-2026): publica la historia del día en un hilo
-    aparte si todavía no salió. Llamarla de nuevo no publica otra (una por
-    fecha), así el reloj puede reintentar a la media hora sin miedo."""
+    """La llama cron-job.org (11-12-2026): publica en un hilo aparte la historia
+    del turno que toca (instagram.TURNOS), si hay uno. Llamarla de nuevo no
+    publica otra: cada turno sale una vez, así el reloj puede reintentar sin miedo."""
     if not hmac.compare_digest(clave, instagram.clave_del_reloj()):
         raise Http404
     if not instagram.configurado():
         estado, codigo = 'Instagram no está conectado', 200
     elif not instagram.dentro_del_horario():
         estado, codigo = 'fuera de horario', 200
-    else:
-        dia = HistoriaDiaria.objects.filter(fecha=timezone.localdate()).first()
-        if dia and dia.publicada:
-            estado, codigo = 'ya salió la de hoy', 200
-        elif dia and dia.publicandose():
-            estado, codigo = 'publicándose', 200
-        elif dia and dia.intentos >= HistoriaDiaria.MAX_INTENTOS:
-            estado, codigo = 'sin más intentos hoy', 200
-        elif settings.IG_PUBLICAR_EN_HILO:
-            instagram.publicar_del_dia_en_segundo_plano()
-            estado, codigo = 'publicando', 202
+    elif instagram.turno_pendiente() is None:
+        hoy = HistoriaDiaria.objects.filter(fecha=timezone.localdate())
+        if any(d.publicandose() for d in hoy):
+            estado = 'publicándose'
         else:
-            dia, ahora = instagram.publicar_historia_del_dia()
-            estado, codigo = ('publicada' if ahora else (dia.error if dia else 'nada')), 200
+            estado = f'nada pendiente ({sum(d.publicada for d in hoy)} de {len(instagram.TURNOS)} salieron hoy)'
+        codigo = 200
+    elif settings.IG_PUBLICAR_EN_HILO:
+        instagram.publicar_del_dia_en_segundo_plano()
+        estado, codigo = 'publicando', 202
+    else:
+        dia, ahora = instagram.publicar_historia_del_dia()
+        estado, codigo = ('publicada' if ahora else (dia.error if dia else 'nada')), 200
     respuesta = JsonResponse({'estado': estado}, status=codigo)
     respuesta['X-Robots-Tag'] = 'noindex'
     return respuesta

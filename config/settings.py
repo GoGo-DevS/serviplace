@@ -303,11 +303,15 @@ IG_GRAPH_VERSION = os.environ.get('IG_GRAPH_VERSION', 'v23.0').strip()
 IG_HISTORIA_VIDEO = os.environ.get('IG_HISTORIA_VIDEO', '1').strip() != '0'
 # Publicar en un hilo aparte (el video tarda más que el límite de una petición).
 IG_PUBLICAR_EN_HILO = os.environ.get('IG_PUBLICAR_EN_HILO', '1').strip() != '0'
-# La historia del día la lanza el propio sitio con la primera visita desde las
-# 12:00 (directory/middleware.py, 15-12-2026). "0" = solo el reloj y el botón.
+# La historia del día la lanza el propio sitio con la primera visita cuando llega
+# cada turno (directory/middleware.py, 15-12-2026; cinco turnos desde el 27-12).
+# "0" = solo el reloj y el botón.
 # Apagada en las pruebas: ahí se prende a propósito, con Instagram falso.
 IG_HISTORIA_DEL_DIA_SOLA = (os.environ.get('IG_HISTORIA_DEL_DIA_SOLA', '1').strip() != '0'
                             and sys.argv[1:2] != ['test'])
+# Carruseles informativos del feed (directory/contenido.py, 27-12-2026): lunes,
+# miércoles y viernes desde las 13:00. "0" = no sale ninguno, ni con el botón.
+IG_CARRUSELES = (os.environ.get('IG_CARRUSELES', '1').strip() != '0' and sys.argv[1:2] != ['test'])
 # Correo (16-12-2026): el resumen semanal de cada profesional
 # (accounts/correo_semanal.py). Servicio SMTP de Brevo: host smtp-relay.brevo.com,
 # usuario y clave SMTP que da Brevo. En Render va EMAIL_PORT=2525: el plan

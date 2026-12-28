@@ -19,6 +19,7 @@ que sí se puede es publicar un VIDEO de historia: la misma imagen de la ficha,
 import shutil
 import subprocess
 import tempfile
+import zlib
 from pathlib import Path
 
 from django.conf import settings
@@ -100,7 +101,19 @@ def subir(provider, jpeg):
     El nombre lleva la versión de la historia y la canción: si la ficha cambia,
     sale un video nuevo; si no, se reutiliza el que ya está."""
     pista = pista_para(provider)
-    nombre = f'{CARPETA}/{provider.slug}-{provider.version_historia}-{pista.stem}.mp4'
+    return _subir(f'{CARPETA}/{provider.slug}-{provider.version_historia}-{pista.stem}.mp4', jpeg, pista)
+
+
+def subir_imagen(base, jpeg, semilla):
+    """Lo mismo para una historia que no es de una ficha (los tips de
+    directory/contenido.py, 27-12-2026). `semilla` elige la canción, siempre la
+    misma para el mismo tip; `base` ya lleva la versión del dibujo."""
+    lista = pistas()
+    pista = lista[zlib.crc32(semilla.encode()) % len(lista)]
+    return _subir(f'{CARPETA}/{base}-{pista.stem}.mp4', jpeg, pista)
+
+
+def _subir(nombre, jpeg, pista):
     if not default_storage.exists(nombre):
         nombre = default_storage.save(nombre, ContentFile(armar_mp4(jpeg, pista)))
     url = default_storage.url(nombre)

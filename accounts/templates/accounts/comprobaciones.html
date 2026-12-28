@@ -90,25 +90,40 @@
   </div>
 
   <div class="detail-block" id="historia-del-dia">
-    {% comment %}11-12-2026: una ficha por día en las historias, rotando entre las que marcaron la casilla.{% endcomment %}
-    <h2>Historia del día</h2>
-    <p class="form-text">Cada día sale una ficha con la casilla marcada: la que lleva más tiempo sin salir, y ninguna se repite antes de {{ dias_entre_historias }} días. Desde las {{ hora_de_la_historia }}:00 la publica el propio sitio con la primera visita; el botón y el reloj sirven entre las {{ horario_del_dia.0 }}:00 y las {{ horario_del_dia.1 }}:00.</p>
+    {% comment %}11-12-2026: una ficha por día. 27-12-2026: cinco turnos; si no hay ficha, sale un tip (directory/contenido.py).{% endcomment %}
+    <h2>Historias del día</h2>
+    <p class="form-text">Salen {{ turnos|length }} al día, a las {% for h in turnos %}{{ h }}:00{% if not forloop.last %}, {% endif %}{% endfor %}. Cada turno saca una ficha con la casilla marcada (la que lleva más tiempo sin salir; ninguna se repite antes de {{ dias_entre_historias }} días). Si no queda ninguna, sale un tip de ServiPlace. Las publica el propio sitio con la primera visita; el botón publica ya la siguiente.</p>
     {% if ig_conectado %}
     <div class="comprobacion-fila">
-      <div>{% with d=historias_del_dia.0 %}{% if d and d.fecha == hoy and d.publicada %}<b>Hoy ya salió:</b> {{ d.provider.business_name }} ({{ d.publicada_en|date:"H:i" }}{% if d.con_mencion %}, @{{ d.con_mencion }}{% endif %})
-        {% elif siguiente_del_dia %}<b>Le toca:</b> {{ siguiente_del_dia.business_name }}{% if siguiente_del_dia.usuario_instagram %} · @{{ siguiente_del_dia.usuario_instagram }}{% else %} · sin Instagram, sale sin mención{% endif %}
-        {% else %}<span class="text-muted">Ninguna ficha con la casilla marcada lleva {{ dias_entre_historias }} días sin salir.</span>{% endif %}
-        {% if d and d.fecha == hoy and d.publicandose %}<br><span class="text-muted">Publicándose desde las {{ d.publicando_desde|date:"H:i" }}.</span>
-        {% elif d and d.fecha == hoy and not d.publicada and d.error %}<br><span class="text-muted">Último intento: {{ d.error }}</span>{% endif %}{% endwith %}</div>
+      <div>{% for t in turnos_de_hoy %}<b>{{ t.hora }}:00</b> {% with d=t.dia %}{% if d and d.publicada %}{% if d.provider %}{{ d.provider.business_name }}{% if d.con_mencion %} (@{{ d.con_mencion }}){% endif %}{% elif t.tip %}Tip: {{ t.tip.titulo }}{% endif %} · salió {{ d.publicada_en|date:"H:i" }}{% elif d and d.publicandose %}publicándose desde las {{ d.publicando_desde|date:"H:i" }}{% elif d and d.error %}<span class="text-muted">no salió: {{ d.error }}</span>{% else %}<span class="text-muted">pendiente</span>{% endif %}{% endwith %}<br>{% endfor %}
+        {% if siguiente_del_dia %}<span class="form-text"><b>Le toca a la siguiente ficha:</b> {{ siguiente_del_dia.business_name }}{% if siguiente_del_dia.usuario_instagram %} · @{{ siguiente_del_dia.usuario_instagram }}{% else %} · sin Instagram, sale sin mención{% endif %}</span>
+        {% else %}<span class="form-text">Ninguna ficha con la casilla marcada lleva {{ dias_entre_historias }} días sin salir: los turnos que quedan sacan tips.</span>{% endif %}</div>
       <form method="post">{% csrf_token %}<input type="hidden" name="accion" value="historia_del_dia">
-        <button class="btn btn-primary btn-sm" type="submit">Publicar la de hoy</button></form>
+        <button class="btn btn-primary btn-sm" type="submit">Publicar la siguiente</button></form>
     </div>
-    {% if historias_del_dia %}<p class="form-text mt-3 mb-1"><b>Últimos días:</b></p>
-    <p class="mb-2">{% for d in historias_del_dia %}{{ d.fecha|date:"d-m" }}: {% if d.publicada %}{{ d.provider.business_name }}{% elif d.provider %}{{ d.provider.business_name }} (no salió){% else %}sin historia{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    {% if historias_del_dia %}<p class="form-text mt-3 mb-1"><b>Días anteriores:</b></p>
+    <p class="mb-2">{% for d in historias_del_dia %}{{ d.fecha|date:"d-m" }} {{ d.turno|add:1 }}: {% if d.publicada %}{% if d.provider %}{{ d.provider.business_name }}{% else %}tip{% endif %}{% elif d.provider %}{{ d.provider.business_name }} (no salió){% else %}sin historia{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     <details><summary class="form-text">Dirección para el reloj (cron-job.org, respaldo)</summary>
-      <p class="form-text mb-1">No hace falta: el sitio la publica solo. Sirve de respaldo si el sitio pasa sin visitas: pégala en cron-job.org a las 12:30. Llamarla de nuevo no publica otra. No la compartas: con ella cualquiera adelanta la historia del día.</p>
+      <p class="form-text mb-1">No hace falta: el sitio la publica solo. Sirve de respaldo si el sitio pasa sin visitas: pégala en cron-job.org para que la llame cada hora entre las 10:00 y las 21:00. Llamarla de nuevo no publica otra. No la compartas: con ella cualquiera adelanta la historia del día.</p>
       <input class="form-control form-control-sm" type="text" readonly value="{{ url_reloj }}"></details>
     {% endif %}
+  </div>
+
+  <div class="detail-block" id="carruseles">
+    {% comment %}27-12-2026: carruseles informativos del feed (directory/contenido.py), aprobados por Diego.{% endcomment %}
+    <h2>Carruseles del feed</h2>
+    <p class="form-text">Salen solos los lunes, miércoles y viernes desde las 13:00, uno por día, en orden, y ninguno se repite. Quedan {{ carruseles_que_quedan }} por publicar.{% if not carruseles_activos %} <b>Apagados</b> (IG_CARRUSELES=0).{% endif %}</p>
+    {% if ig_conectado and carruseles_activos %}
+    <div class="comprobacion-fila">
+      <div>{% if carrusel_siguiente %}<b>Sigue:</b> {{ carrusel_siguiente.titulo }}
+        <br><span class="form-text">Láminas: {% for n in carrusel_siguiente.laminas %}<a href="{% url 'directory:carrusel_lamina' carrusel_siguiente.slug n %}" target="_blank" rel="noopener">{{ n }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+        {% else %}<span class="text-muted">No queda ninguno por publicar (o hay uno publicándose).</span>{% endif %}</div>
+      {% if carrusel_siguiente %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="carrusel">
+        <button class="btn btn-primary btn-sm" type="submit">Publicarlo ahora</button></form>{% endif %}
+    </div>
+    {% endif %}
+    {% if carruseles_publicados %}<p class="form-text mt-3 mb-1"><b>Publicados:</b></p>
+    <p class="mb-0">{% for c in carruseles_publicados %}{{ c.slug }} ({{ c.publicada_en|date:"d-m H:i" }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
   </div>
 
   <div class="detail-block">

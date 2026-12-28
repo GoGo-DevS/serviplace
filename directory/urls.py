@@ -14,6 +14,8 @@ urlpatterns = [
     path('prestadores/<slug:slug>/', views.provider_detail, name='provider_detail'),
     path('prestadores/<slug:slug>/whatsapp/', views.whatsapp_redirect, name='whatsapp_redirect'),
     path('prestadores/<slug:slug>/historia.jpg', views.historia, name='historia'),
+    path('historias/tip/<slug:slug>.jpg', views.historia_tip, name='historia_tip'),
+    path('contenido/<slug:slug>/<int:n>.jpg', views.carrusel_lamina, name='carrusel_lamina'),
     path('historias/del-dia/<str:clave>/', views.historia_del_dia_reloj, name='historia_del_dia_reloj'),
     path('resena/<str:token>/', resenas.dejar_resena, name='dejar_resena'),
 ]

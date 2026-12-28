@@ -813,9 +813,14 @@ class HistoriaDiaria(models.Model):
     MAX_INTENTOS = 3
     PUBLICANDO_MAXIMO = timedelta(minutes=10)
 
-    fecha = models.DateField(unique=True)
+    # 27-12-2026: cinco por día (instagram.TURNOS). Una fila por fecha y turno; las
+    # filas de antes quedaron como el turno 0. `tip` es la historia informativa
+    # (directory/contenido.py) que sale cuando no hay una ficha que pueda salir.
+    fecha = models.DateField(db_index=True)
+    turno = models.PositiveSmallIntegerField(default=0, db_default=0)
     provider = models.ForeignKey(Provider, on_delete=models.SET_NULL, null=True, blank=True,
                                  related_name='historias_diarias')
+    tip = models.CharField(max_length=60, blank=True, default='', db_default='')
     intentos = models.PositiveSmallIntegerField(default=0)
     media_id = models.CharField(max_length=40, blank=True)
     con_mencion = models.CharField('usuario etiquetado', max_length=30, blank=True)
@@ -825,12 +830,13 @@ class HistoriaDiaria(models.Model):
     publicando_desde = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ('-fecha',)
+        ordering = ('-fecha', '-turno')
         verbose_name = 'historia del día'
         verbose_name_plural = 'historias del día'
+        constraints = [models.UniqueConstraint(fields=['fecha', 'turno'], name='una_historia_por_turno')]
 
     def __str__(self):
-        return f'Historia del {self.fecha:%d-%m-%Y}'
+        return f'Historia del {self.fecha:%d-%m-%Y}, turno {self.turno + 1}'
 
     @property
     def publicada(self):
@@ -838,6 +844,43 @@ class HistoriaDiaria(models.Model):
 
     def publicandose(self, ahora=None):
         """Hay un intento en curso que todavía no se da por cortado."""
+        ahora = ahora or timezone.now()
+        return (not self.publicada and self.publicando_desde is not None
+                and ahora - self.publicando_desde < self.PUBLICANDO_MAXIMO)
+
+
+class CarruselPublicado(models.Model):
+    """Un carrusel informativo del feed de @serviplace.cl (27-12-2026).
+
+    Los textos viven en directory/contenido.py (CARRUSELES); aquí queda solo si
+    salió. Uno por carrusel (slug único): ninguno se publica dos veces. Igual
+    que la historia del día, `publicando_desde` se guarda antes de llamar a
+    Instagram y cuenta como publicado solo con el media_id.
+    """
+    MAX_INTENTOS = 3
+    PUBLICANDO_MAXIMO = timedelta(minutes=10)
+
+    slug = models.CharField(max_length=60, unique=True)
+    intentos = models.PositiveSmallIntegerField(default=0)
+    media_id = models.CharField(max_length=40, blank=True)
+    error = models.TextField(blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    publicada_en = models.DateTimeField(null=True, blank=True)
+    publicando_desde = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('-publicada_en', '-creada_en')
+        verbose_name = 'carrusel publicado'
+        verbose_name_plural = 'carruseles publicados'
+
+    def __str__(self):
+        return self.slug
+
+    @property
+    def publicada(self):
+        return bool(self.media_id)
+
+    def publicandose(self, ahora=None):
         ahora = ahora or timezone.now()
         return (not self.publicada and self.publicando_desde is not None
                 and ahora - self.publicando_desde < self.PUBLICANDO_MAXIMO)
