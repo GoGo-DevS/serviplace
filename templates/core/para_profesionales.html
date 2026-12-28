@@ -32,7 +32,8 @@
             <dl class="ficha-cred">
               <dt>Título</dt><dd>Kinesióloga · titulada en {{ anio_actual|add:"-1" }}</dd>
               <dt>Estudió en</dt><dd class="ficha-inst">{% logo_institucion 'Universidad de Concepción' %}<span>Universidad de Concepción</span></dd>
-              <dt>Registro</dt><dd>N° 000000</dd>
+              {% comment %}27-12-2026: antes decía "N° 000000", que se podía leer como un registro real.{% endcomment %}
+              <dt>Registro</dt><dd>N° de ejemplo</dd>
             </dl>
             <div class="ficha-acciones">
               <div class="ficha-tags">{% include 'directory/_modalidades.html' with domicilio=True online=True %}</div>

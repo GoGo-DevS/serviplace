@@ -1,5 +1,5 @@
 import hmac
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.core.cache import cache
@@ -17,7 +17,7 @@ from leads.registro import es_bot, es_de_la_casa, registrar, sanear_busqueda
 from core import guias
 
 from . import contenido, indexables, instagram, seo
-from .busqueda import rubros_de_la_busqueda
+from .busqueda import rubros_de_la_busqueda, rubros_relacionados
 from .catalogo import categorias_por_grupo, grupos_de, perfiles_por_rubro
 from .historia import dibujar as dibujar_historia
 from .models import Category, Commune, HistoriaDiaria, Provider, ProviderImage, Region, Resena
@@ -26,6 +26,20 @@ from .models import Category, Commune, HistoriaDiaria, Provider, ProviderImage, 
 # en tablet sin dejar una fila coja, y en el teléfono son ~6 pantallas de
 # scroll en vez de 190.
 PROVEEDORES_POR_PAGINA = 24
+
+
+# Filtro "cómo atiende" (27-12-2026): ?modalidad= se puede repetir; sale quien
+# atiende de CUALQUIERA de las formas marcadas (una ficha puede tener las tres).
+# Es un filtro, no una página: el listado filtrado queda fuera del índice y su
+# canonical es la URL limpia, así no compite con "Gásfiter en Maipú".
+MODALIDADES = {'domicilio': ('attends_home', 'A domicilio'),
+               'local': ('attends_office', 'En consulta o local'),
+               'online': ('attends_online', 'Online')}
+
+
+def modalidades_pedidas(request):
+    pedidas = request.GET.getlist('modalidad')
+    return [m for m in MODALIDADES if m in pedidas]
 
 
 def url_listado(categoria=None, grupo=None, comuna=None):
@@ -86,8 +100,11 @@ def provider_list(request):
 
     if not query and (categoria or comuna or grupo):
         destino = url_listado(categoria, None if categoria else grupo, comuna)
+        resto = [('modalidad', m) for m in modalidades_pedidas(request)]
         if request.GET.get('page'):
-            destino += f"?page={quote(request.GET['page'])}"
+            resto.append(('page', request.GET['page']))
+        if resto:
+            destino += f'?{urlencode(resto)}'
         return redirect(destino, permanent=True)
 
     return _listado(request, categoria=categoria, grupo=None if categoria else grupo, comuna=comuna, query=query)
@@ -189,6 +206,12 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     if comuna:
         # Base, cobertura o toda la región (feedback de Pedro, 15-11-2026).
         providers = providers.que_atienden(comuna)
+    modalidades = modalidades_pedidas(request)
+    if modalidades:
+        cualquiera = Q()
+        for m in modalidades:
+            cualquiera |= Q(**{MODALIDADES[m][0]: True})
+        providers = providers.filter(cualquiera)
 
     # `pk` al final: sin un desempate único, al paginar uno se repite en la
     # página 2 y otro no aparece nunca (orden no determinista en Postgres).
@@ -206,9 +229,11 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
 
     # Embudo: buscar = filtro aplicado en la primera página. Se registra aunque
     # no haya resultados: esas búsquedas son la lista de captación.
-    if (query or categoria or comuna or grupo) and not request.GET.get('page'):
+    if (query or categoria or comuna or grupo or modalidades) and not request.GET.get('page'):
         registrar(
-            request, LeadEvent.SEARCH, origen='provider_list',
+            # La modalidad va en el origen: LeadEvent no tiene campo para ella y no
+            # vale una migración (27-12-2026).
+            request, LeadEvent.SEARCH, origen='provider_list' + (f':{",".join(modalidades)}' if modalidades else ''),
             category_slug=categoria.slug if categoria else '', commune_slug=comuna.slug if comuna else '',
             group=grupo or (categoria.group if categoria else ''), query=sanear_busqueda(query),
             results_count=paginador.count,
@@ -225,7 +250,7 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
         }
     h1, titulo, meta, intro = _textos(categoria, grupo, comuna, query, total)
     path = url_listado(categoria, grupo, comuna)
-    es_pagina_limpia = bool(categoria or grupo or comuna) and not query
+    es_pagina_limpia = bool(categoria or grupo or comuna) and not query and not modalidades
     # Una categoría vacía es 404, no 200 (auditoría de Jorge): si responde 200,
     # Google la indexa y compite contra las que sí tienen perfiles.
     vacia = es_pagina_limpia and total == 0
@@ -246,7 +271,7 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     datos_indexables = indexables.mapa() if es_pagina_limpia or not (query or categoria or comuna) else None
     fila = datos_indexables.get(path) if (datos_indexables is not None and es_pagina_limpia) else None
     repetido = fila is not None and fila.motivo == indexables.CONJUNTO_REPETIDO
-    fuera_del_indice = bool(query) or vacia or solo_cobertura or poco_contenido or repetido
+    fuera_del_indice = bool(query or modalidades) or vacia or solo_cobertura or poco_contenido or repetido
 
     numero = pagina.number
     canonical = path + (f'?page={numero}' if numero > 1 else '')
@@ -303,6 +328,9 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
         'selected_category': categoria,
         'selected_commune': comuna,
         'query': query,
+        'modalidades': [(clave, nombre, clave in modalidades) for clave, (_, nombre) in MODALIDADES.items()],
+        'hay_modalidad': bool(modalidades),
+        'rubros_relacionados': rubros_relacionados(query, rubros) if rubros else [],
         'regions_with_communes': Region.objects.filter(is_active=True).prefetch_related(
             Prefetch('communes', queryset=active_communes_qs, to_attr='active_communes')
         ).order_by('name'),

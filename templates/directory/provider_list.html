@@ -60,14 +60,22 @@
         <button class="btn btn-primary btn-lg" type="submit">Buscar</button>
       </div>
     </div>
+    {% comment %}27-12-2026: filtro "cómo atiende". Sale quien atiende de cualquiera de las formas marcadas.{% endcomment %}
+    <fieldset class="filtro-modalidad">
+      <legend class="form-label">Cómo atiende</legend>
+      {% for clave, nombre, marcada in modalidades %}
+      <label class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="modalidad" value="{{ clave }}"{% if marcada %} checked{% endif %}> <span class="form-check-label">{{ nombre }}</span></label>
+      {% endfor %}
+    </fieldset>
   </form>
 
   <div class="results-summary">
     <div>
       <p class="mb-0"><strong>{{ total_resultados }}</strong> resultado{{ total_resultados|pluralize }}</p>
       <small>Contacto directo por WhatsApp — sin comisión</small>
+      {% if rubros_relacionados %}<p class="mb-0 mt-1 busqueda-relacionada">Buscaste <b>{{ query }}</b>: también te mostramos perfiles de {{ rubros_relacionados|join:", " }}.</p>{% endif %}
     </div>
-    {% if query or selected_category or selected_commune or selected_group %}
+    {% if query or selected_category or selected_commune or selected_group or hay_modalidad %}
       <a class="small" href="{% url 'directory:provider_list' %}">Limpiar filtros</a>
     {% endif %}
   </div>
@@ -77,14 +85,14 @@
       {% include "directory/_provider_card.html" %}
     {% empty %}
       <div class="empty-state">
-        {% if selected_category and not query %}
+        {% if selected_category and not query and not hay_modalidad %}
           <h2 class="h5">Todavía no hay perfiles de {{ selected_category.nombre_busqueda|lower }}{% if selected_commune %} en {{ selected_commune.name }}{% endif %}</h2>
           <p class="text-muted mb-3">¿Te dedicas a esto? Publica tu perfil gratis y aparece primero cuando alguien lo busque.</p>
           <a class="btn btn-primary" href="{% url 'accounts:register' %}?desde=vacio-{{ selected_category.slug }}">Publicar mi perfil gratis →</a>
           {% if selected_category.group != 'hogar' %}<p class="mt-3 mb-0" style="font-size:.88rem"><a href="{% url 'core:para_profesionales' %}">Cómo funciona para profesionales →</a></p>{% endif %}
         {% else %}
           <h2 class="h5">No encontramos perfiles con esos filtros</h2>
-          <p class="text-muted mb-3">Prueba con otra especialidad, otra comuna o una búsqueda más general.</p>
+          <p class="text-muted mb-3">Prueba con otra especialidad, otra comuna{% if hay_modalidad %}, sin marcar cómo atiende{% endif %} o una búsqueda más general.</p>
           <a class="btn btn-primary" href="{% url 'accounts:register' %}">Publicar el primero gratis →</a>
         {% endif %}
       </div>

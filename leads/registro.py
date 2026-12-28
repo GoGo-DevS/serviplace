@@ -32,6 +32,8 @@ _BOT_RE = re.compile(
     re.IGNORECASE,
 )
 _NUMEROS_LARGOS = re.compile(r'\d[\d\s.\-]{5,}\d')
+# Un correo escrito en el buscador tampoco se guarda (27-12-2026).
+_CORREOS = re.compile(r'\S+@\S+')
 
 
 def es_bot(request):
@@ -65,8 +67,9 @@ def visitante(request):
 
 
 def sanear_busqueda(texto):
-    """Minúsculas, espacios simples, sin números largos (teléfonos, RUT), máx. 80."""
+    """Minúsculas, espacios simples, sin números largos (teléfonos, RUT) ni correos, máx. 80."""
     texto = ' '.join((texto or '').lower().split())
+    texto = _CORREOS.sub('#', texto)
     texto = _NUMEROS_LARGOS.sub('#', texto)
     return texto[:80]
 
