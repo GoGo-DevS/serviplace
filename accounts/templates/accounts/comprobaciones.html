@@ -164,7 +164,7 @@
           <button class="btn btn-success btn-sm" type="submit">Publicar {{ f.business_name|truncatechars:24 }}</button></form>
         {% endif %}{% endfor %}
         {% if fila.wa %}<a class="btn btn-outline-primary btn-sm" href="https://wa.me/{{ fila.wa }}?text={{ texto_ayuda|urlencode }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
-        {% if fila.u.email %}<a class="btn btn-outline-primary btn-sm" href="mailto:{{ fila.u.email }}">Correo</a>{% endif %}
+        {% if fila.u.email %}<a class="btn btn-outline-primary btn-sm" href="mailto:{{ fila.u.email }}?subject={{ 'Tu ficha en ServiPlace'|urlencode }}&amp;body={{ texto_ayuda|urlencode }}">Correo</a>{% endif %}
       </div>
     </div>
     {% empty %}<p class="mb-0 text-muted">Todos los registrados de los últimos 30 días tienen su ficha publicada.</p>{% endfor %}

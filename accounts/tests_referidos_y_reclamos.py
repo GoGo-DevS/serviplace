@@ -236,3 +236,17 @@ class InvitarAReclamar(Base):
         self.assertRedirects(r, destino, fetch_redirect_response=False)
         r = self.client.get(reverse('accounts:register') + '?next=https://otro-sitio.com/')
         self.assertNotIn('otro-sitio', r['Location'])
+
+
+class AyudaAQuienNoTerminoSuFicha(Base):
+
+    def test_el_whatsapp_y_el_correo_le_piden_el_cv_sin_signo_de_apertura(self):
+        nuevo = User.objects.create_user('maria', email='maria@example.cl', password=CLAVE)
+        UserProfile.objects.filter(user=nuevo).update(whatsapp='+56 9 1234 5678')
+        self.client.force_login(self.staff)
+        html = self.client.get(reverse('accounts:comprobaciones')).content.decode()
+        inicio = html.index('href="https://wa.me/56912345678?text=')
+        texto = parse_qs(urlparse(html[inicio + 6:html.index('"', inicio + 6)].replace('&amp;', '&')).query)['text'][0]
+        self.assertIn('mándame por acá tu CV', texto)
+        self.assertNotIn('¿', texto)
+        self.assertIn('href="mailto:maria@example.cl?subject=Tu%20ficha%20en%20ServiPlace&amp;body=', html)

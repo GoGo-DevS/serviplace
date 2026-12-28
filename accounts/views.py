@@ -507,8 +507,11 @@ def comprobaciones(request):
              'wa': _wa_digitos(getattr(getattr(u, 'profile', None), 'whatsapp', ''))}
             for u in sin_ficha
         ],
-        'texto_ayuda': ('Hola, soy Diego de ServiPlace. Vi que te registraste pero tu ficha no quedó '
-                        'publicada. ¿Te ayudo a terminarla?'),
+        # 28-12-2026: el CV ya llena el formulario solo (accounts/cv.py); pedirlo
+        # es lo que menos le cuesta a quien se quedó a medias. Sin "¿" (regla de Diego).
+        'texto_ayuda': ('Hola, cómo estás? Soy Diego, de ServiPlace. Vi que te registraste pero tu ficha '
+                        'no quedó publicada. Si quieres, mándame por acá tu CV o un par de fotos de tus '
+                        'trabajos, me cuentas en qué comuna atiendes y te la dejo lista yo, gratis.'),
         'whatsapp': [
             {'p': p, 'numero': formatear_telefono(p.whatsapp_number)}
             for p in publicos.filter(whatsapp_confirmado_en__isnull=True)
