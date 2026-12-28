@@ -9,11 +9,19 @@
       <ol>{% for nombre, url in pasos %}<li>{% if not forloop.last %}<a href="{{ url }}">{{ nombre }}</a>{% else %}<span aria-current="page">{{ nombre }}</span>{% endif %}</li>{% endfor %}</ol>
     </nav>
     <div class="provider-detail-top mt-3">
-      <div class="provider-detail-avatar{% if provider.foto %} con-foto{% endif %}">{% if provider.foto %}<img src="{{ provider.foto.url }}" alt="Logo o foto de {{ provider.business_name }}">{% else %}{{ provider.business_name|first|upper }}{% endif %}</div>
+      {% comment %}28-12-2026: la foto de perfil se abre en grande al tocarla (Diego: "falta dejar ver la foto de perfil"). Sin JavaScript, el enlace abre la imagen.{% endcomment %}
+      <div class="provider-detail-avatar{% if provider.foto %} con-foto{% endif %}">{% if provider.foto %}<a href="{{ provider.foto.url }}" class="avatar-ampliar" data-foto-perfil aria-label="Ver en grande la foto de {{ provider.business_name }}"><img src="{{ provider.foto.url }}" alt="Logo o foto de {{ provider.business_name }}"></a>{% else %}{{ provider.business_name|first|upper }}{% endif %}</div>
+      {% if provider.foto %}
+      <dialog class="galeria-visor" id="foto-perfil-visor" aria-label="Foto de {{ provider.business_name }}">
+        <figure class="galeria-visor-figura"><img src="" alt="Logo o foto de {{ provider.business_name }}"></figure>
+        <button type="button" class="galeria-visor-btn is-cerrar" data-cerrar aria-label="Cerrar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </dialog>
+      {% endif %}
       <div class="provider-detail-info">
         <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
           <span class="badge badge-category">{% icono_rubro provider.category %}{{ provider.category.name }}</span>
-          {% for otro in otros_rubros %}<a class="badge badge-category badge-otro" href="{{ otro.url }}">{{ otro.categoria.name }}</a>{% endfor %}
           {% include 'directory/_sellos.html' %}
           {% if not provider.owner %}
             <a class="badge badge-new" href="{% url 'accounts:claim_profile' provider.slug %}">¿Es tuyo? Reclámalo</a>
@@ -21,6 +29,8 @@
         </div>
         <h1 class="mb-1" style="font-size:clamp(1.65rem,4vw,2.75rem);letter-spacing:-.025em">{{ provider.business_name }}{% if provider.verificado_publico %}{% include 'directory/_check_verificado.html' %}{% endif %}</h1>
         {% if provider.profession_title %}<p class="detail-profession mb-1">{{ provider.profession_title }}{% if provider.graduation_year %} · {% if provider.is_student %}se titula en {{ provider.graduation_year }}{% else %}titulado/a en {{ provider.graduation_year }}{% endif %}{% endif %}</p>{% endif %}
+        {% comment %}28-12-2026: los otros rubros eran chips iguales al principal; con 4 ocupaban dos filas y tapaban el sello. Ahora una línea de texto con sus enlaces.{% endcomment %}
+        {% if otros_rubros %}<p class="ficha-tambien mb-1">También: {% for otro in otros_rubros %}<a href="{{ otro.url }}">{{ otro.categoria.name }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
         <p class="lead mb-0">{{ provider.short_description }}</p>
         {% if provider.resenas_count %}<p class="mb-0 mt-1"><a class="ficha-estrellas" href="#resenas">★ {{ provider.estrellas_texto }} · {{ provider.resenas_count }} reseña{{ provider.resenas_count|pluralize }}</a></p>{% endif %}
         <p class="text-muted mt-1 mb-0" style="font-size:.95rem">{% if provider.sector_limpio %}{{ provider.sector_limpio }} · {% endif %}{{ provider.commune.name }}</p>
@@ -292,6 +302,21 @@
 
 {% block extra_js %}
 <script>
+  // Foto de perfil en grande. La imagen se carga recién al abrir.
+  (function () {
+    var enlace = document.querySelector('[data-foto-perfil]');
+    var visor = document.getElementById('foto-perfil-visor');
+    if (!enlace || !visor || typeof visor.showModal !== 'function') return;
+    var img = visor.querySelector('img');
+    enlace.addEventListener('click', function (e) {
+      e.preventDefault();
+      img.src = enlace.href;
+      visor.showModal();
+      if (window.gtag) gtag('event', 'ver_foto_perfil', {origen: 'ficha'});
+    });
+    visor.querySelector('[data-cerrar]').addEventListener('click', function () { visor.close(); });
+    visor.addEventListener('click', function (e) { if (e.target === visor || e.target.tagName === 'FIGURE') visor.close(); });
+  })();
   // Visor de fotos: flechas, teclado (← →, Esc), deslizar con el dedo y tocar
   // fuera de la foto para cerrar. <dialog> nativo: atrapa el foco solo.
   (function () {

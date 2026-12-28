@@ -124,6 +124,9 @@ class VariosRubros(TestCase):
             self.assertIn(reverse('directory:listado_rubro_comuna', args=[slug, 'maipu']), html)
         self.assertIn('"knowsAbout"', html)
         self.assertIn('Gásfiter', html)
+        # 28-12-2026: en una línea de texto, no como chips iguales al rubro principal.
+        self.assertIn('<p class="ficha-tambien mb-1">También: <a href=', html)
+        self.assertNotIn('badge-otro', html)
 
     def test_editar_cambia_los_otros_rubros(self):
         p = self._suegro()

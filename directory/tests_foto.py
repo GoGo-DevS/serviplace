@@ -110,6 +110,17 @@ class LogoOFoto(TestCase):
         ficha = self.client.get(p.get_absolute_url()).content.decode()
         self.assertIn(p.foto.url, ficha)
         self.assertIn('og:image', ficha, 'al compartir por WhatsApp no se vería la foto')
+        # 28-12-2026: se abre en grande al tocarla; sin JavaScript el enlace abre la imagen.
+        self.assertIn(f'<a href="{p.foto.url}" class="avatar-ampliar" data-foto-perfil', ficha)
+        self.assertIn('id="foto-perfil-visor"', ficha)
+
+    def test_sin_foto_no_hay_visor_de_foto_de_perfil(self):
+        self._publicar()
+        p = Provider.objects.get(owner=self.user)
+        self.assertFalse(p.foto)
+        ficha = self.client.get(p.get_absolute_url()).content.decode()
+        self.assertNotIn('id="foto-perfil-visor"', ficha)
+        self.assertNotIn('class="avatar-ampliar"', ficha)
 
     def test_solo_con_foto_se_puede_ser_destacado(self):
         self._publicar()
