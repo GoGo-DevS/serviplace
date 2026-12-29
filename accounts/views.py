@@ -830,3 +830,55 @@ def invitar_reclamar(request):
         'invitados': invitados, 'reclamos': reclamos_pendientes,
         'page_title': 'Invitar a reclamar | ServiPlace', 'robots': 'noindex',
     })
+
+
+@login_required
+def invitar_rafaga(request):
+    """Modo ráfaga (29-12-2026). Diego: "esto que sea automatizado". Mandarlo
+    solo por WhatsApp arriesga el número (Meta bloquea a quien escribe a muchos
+    desconocidos), así que el envío lo sigue apretando él, pero sin buscar nada:
+    un perfil a la vez, Enter abre su chat con el mensaje escrito, Enter lo manda
+    en WhatsApp, Enter acá pasa al siguiente.
+
+    - Queda marcado al confirmar "Ya lo mandé", no al abrir el chat (D-07).
+    - El tope del día lo hace cumplir el servidor: pasado el tope no muestra a nadie.
+    - "Saltar" lo deja para otro día sin marcarlo.
+    """
+    if not request.user.is_staff:
+        raise Http404
+    categoria = request.GET.get('rubro', '') or request.POST.get('rubro', '')
+    comuna = request.GET.get('comuna', '') or request.POST.get('comuna', '')
+    filtros = {k: v for k, v in (('rubro', categoria), ('comuna', comuna)) if v}
+    volver = reverse('accounts:invitar_rafaga') + (f'?{urlencode(filtros)}' if filtros else '')
+    dia = timezone.localdate().isoformat()
+    saltados = request.session.get('rafaga_saltados', {})
+    if saltados.get('dia') != dia:
+        saltados = {'dia': dia, 'pks': []}
+    if request.method == 'POST':
+        accion = request.POST.get('accion', '')
+        pk = request.POST.get('perfil', '')
+        provider = Provider.objects.filter(pk=pk, owner__isnull=True).first() if pk.isdigit() else None
+        if accion == 'enviado' and provider and not provider.no_contactar:
+            Provider.objects.filter(pk=provider.pk, invitado_a_reclamar_en__isnull=True).update(
+                invitado_a_reclamar_en=timezone.now())
+        elif accion == 'saltar' and provider:
+            saltados['pks'] = saltados['pks'] + [provider.pk]
+            request.session['rafaga_saltados'] = saltados
+        elif accion == 'no_contactar' and provider:
+            Provider.objects.filter(pk=provider.pk).update(no_contactar=True)
+            messages.success(request, f'{provider.business_name}: no se le vuelve a escribir.')
+        return redirect(volver)
+
+    lista, _ = invitar.candidatos(categoria, comuna)
+    lista = [p for p in lista if p.pk not in saltados['pks']]
+    hoy = invitar.invitados_hoy()
+    actual = lista[0] if lista and hoy < invitar.TOPE_DIARIO else None
+    return render(request, 'accounts/invitar_rafaga.html', {
+        'actual': actual, 'quedan': len(lista), 'hoy': hoy, 'tope': invitar.TOPE_DIARIO,
+        'numero': invitar.movil_de(actual) if actual else '',
+        'texto': invitar.mensaje(actual) if actual else '',
+        'url_app': invitar.url_app(actual) if actual else '',
+        'url_web': invitar.url_web(actual) if actual else '',
+        'rubro': categoria, 'comuna': comuna, 'filtros': urlencode(filtros),
+        'page_title': 'Invitar en ráfaga | ServiPlace', 'robots': 'noindex',
+    })

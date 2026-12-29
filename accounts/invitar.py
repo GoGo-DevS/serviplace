@@ -14,7 +14,7 @@ Reglas que vienen de errores ya cometidos (AGENTS.md D-06, D-08):
 """
 import re
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.db.models import Count
@@ -61,6 +61,23 @@ def mensaje(provider):
 def url_whatsapp(provider):
     numero = movil_de(provider)
     return f'https://wa.me/{numero}?{urlencode({"text": mensaje(provider)})}' if numero else ''
+
+
+def url_app(provider):
+    """Modo ráfaga (29-12-2026): abre el chat en la app de WhatsApp del computador
+    con el mensaje escrito. WhatsApp Web abre una pestaña nueva por cada uno y se
+    queja de "abierto en otra ventana"; la app reutiliza la misma ventana.
+    Espacios como %20: la app no traduce el '+' a espacio."""
+    numero = movil_de(provider)
+    return (f'whatsapp://send?{urlencode({"phone": numero, "text": mensaje(provider)}, quote_via=quote)}'
+            if numero else '')
+
+
+def url_web(provider):
+    """Respaldo del modo ráfaga si el computador no tiene la app de WhatsApp."""
+    numero = movil_de(provider)
+    return (f'https://web.whatsapp.com/send?{urlencode({"phone": numero, "text": mensaje(provider)}, quote_via=quote)}'
+            if numero else '')
 
 
 def demanda_por_rubro(dias=30):

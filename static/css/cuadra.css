@@ -728,6 +728,8 @@ body:has(.galeria-visor[open]) { overflow: hidden; }
 .compartir-duenio > div { flex: 1 1 280px; }
 .comprobaciones .detail-block { margin-bottom: 1rem; }
 .comprobacion-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .7rem 0; border-top: 1px solid var(--sp-line); }
+/* 29-12-2026: modo ráfaga de /cuenta/invitar/rafaga/. */
+.rafaga-mensaje { white-space: normal; background: var(--sp-bg); border: 1px solid var(--sp-line); border-radius: var(--sp-r-md); padding: .9rem 1rem; max-width: 70ch; font-size: .95rem; }
 .comprobacion-dato { font-family: var(--font-mono); font-weight: 600; }
 
 /* ---- Historia de Instagram con la ficha (02-11-2026) ---- */

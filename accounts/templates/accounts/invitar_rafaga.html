@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% comment %}Solo staff (29-12-2026). Un perfil importado a la vez: Enter abre su chat en la app de WhatsApp con el mensaje escrito, Enter lo manda allá, Enter acá pasa al siguiente. Se marca al confirmar el envío, y el tope del día lo pone el servidor.{% endcomment %}
+{% block content %}
+<section class="page-header">
+  <div class="container py-4">
+    <h1 class="h2 mb-1">Invitar en ráfaga</h1>
+    <p class="text-muted mb-0">Uno a la vez. <b>Enter</b> abre su chat con el mensaje escrito; en WhatsApp lo revisas y aprietas <b>Enter</b>; vuelves acá y <b>Enter</b> pasa al siguiente.</p>
+  </div>
+</section>
+
+<section class="container py-4 comprobaciones">
+  <div class="detail-block rafaga">
+    <p class="form-text">Hoy llevas <b>{{ hoy }}</b> de {{ tope }} · quedan {{ quedan }} por invitar{% if rubro or comuna %} con este filtro{% endif %} · <a href="{% url 'accounts:invitar' %}{% if filtros %}?{{ filtros }}{% endif %}">Volver a la lista</a></p>
+    {% if actual %}
+    <h2 class="mb-1">{{ actual.business_name }}</h2>
+    <p class="text-muted">{{ actual.category.name }} · {{ actual.commune.name }}{% if actual.busquedas %} · {{ actual.busquedas }} búsqueda{{ actual.busquedas|pluralize }} del rubro{% endif %} · +{{ numero }}</p>
+    <div class="rafaga-mensaje">{{ texto|linebreaksbr }}</div>
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+      <a class="btn btn-success" href="{{ url_app }}" data-abrir data-primero>Abrir su chat</a>
+      <form method="post" class="m-0">{% csrf_token %}<input type="hidden" name="accion" value="enviado"><input type="hidden" name="perfil" value="{{ actual.pk }}">{% if rubro %}<input type="hidden" name="rubro" value="{{ rubro }}">{% endif %}{% if comuna %}<input type="hidden" name="comuna" value="{{ comuna }}">{% endif %}<button class="btn btn-primary" type="submit" data-siguiente>Ya lo mandé, siguiente</button></form>
+      <form method="post" class="m-0">{% csrf_token %}<input type="hidden" name="accion" value="saltar"><input type="hidden" name="perfil" value="{{ actual.pk }}">{% if rubro %}<input type="hidden" name="rubro" value="{{ rubro }}">{% endif %}{% if comuna %}<input type="hidden" name="comuna" value="{{ comuna }}">{% endif %}<button class="btn btn-outline-secondary" type="submit">Saltar</button></form>
+      <form method="post" class="m-0">{% csrf_token %}<input type="hidden" name="accion" value="no_contactar"><input type="hidden" name="perfil" value="{{ actual.pk }}">{% if rubro %}<input type="hidden" name="rubro" value="{{ rubro }}">{% endif %}{% if comuna %}<input type="hidden" name="comuna" value="{{ comuna }}">{% endif %}<button class="btn btn-outline-secondary" type="submit">No escribirle</button></form>
+    </div>
+    <p class="form-text mt-2 mb-0">Se abre en la app de WhatsApp del computador. Si no la tienes, <a href="{{ url_web }}" target="_blank" rel="noopener" data-abrir>ábrelo en WhatsApp Web</a> (abre una pestaña por cada uno). "Saltar" lo deja para otro día sin marcarlo.</p>
+    {% elif hoy >= tope %}
+    <h2>Listo por hoy</h2>
+    <p class="mb-0">Ya van {{ hoy }} invitaciones. Mañana sigues: más de {{ tope }} al día a gente que no te tiene agendado arriesga que Meta bloquee el número.</p>
+    {% else %}
+    <p class="mb-0 text-muted">No queda nadie por invitar{% if rubro or comuna %} con este filtro{% endif %}.</p>
+    {% endif %}
+  </div>
+</section>
+<script>
+  // Al cargar, el foco queda en "Abrir su chat"; al abrirlo, pasa a "Ya lo mandé": así todo se hace con Enter.
+  (function () {
+    var primero = document.querySelector('[data-primero]');
+    var siguiente = document.querySelector('[data-siguiente]');
+    if (primero) primero.focus();
+    document.querySelectorAll('[data-abrir]').forEach(function (a) {
+      a.addEventListener('click', function () { if (siguiente) setTimeout(function () { siguiente.focus(); }, 0); });
+    });
+  })();
+</script>
+{% endblock %}

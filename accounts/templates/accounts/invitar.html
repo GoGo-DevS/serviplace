@@ -5,6 +5,7 @@
   <div class="container py-4">
     <h1 class="h2 mb-1">Invitar a reclamar</h1>
     <p class="text-muted mb-0">Negocios cargados desde Google Maps que no se muestran hasta que su dueño reclama la ficha. El botón abre su WhatsApp con el mensaje y el enlace listos; tú lo revisas y lo envías.</p>
+    <a class="btn btn-primary btn-sm mt-2" href="{% url 'accounts:invitar_rafaga' %}{% if rubro or comuna %}?{% if rubro %}rubro={{ rubro|urlencode }}{% endif %}{% if rubro and comuna %}&amp;{% endif %}{% if comuna %}comuna={{ comuna|urlencode }}{% endif %}{% endif %}">Invitar en ráfaga: uno tras otro con Enter</a>
   </div>
 </section>
 

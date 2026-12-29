@@ -238,6 +238,93 @@ class InvitarAReclamar(Base):
         self.assertNotIn('otro-sitio', r['Location'])
 
 
+@override_settings(SITE_URL='https://serviplace.cl')
+class InvitarEnRafaga(Base):
+    """29-12-2026: un perfil a la vez, se marca al confirmar el envío y el tope lo pone el servidor."""
+    URL = reverse('accounts:invitar_rafaga')
+
+    def _importado(self, nombre, **extra):
+        return self._ficha(None, nombre, **extra)
+
+    def test_solo_el_equipo(self):
+        p = self._importado('Taller X')
+        self.assertEqual(self.client.get(self.URL).status_code, 302)
+        self.client.force_login(User.objects.create_user('cliente', password=CLAVE))
+        self.assertEqual(self.client.get(self.URL).status_code, 404)
+        self.assertEqual(self.client.post(self.URL, {'accion': 'enviado', 'perfil': p.pk}).status_code, 404)
+        p.refresh_from_db()
+        self.assertIsNone(p.invitado_a_reclamar_en)
+
+    def test_muestra_uno_con_el_chat_de_la_app_y_abrirlo_no_lo_marca(self):
+        p = self._importado('Gásfiter Pérez')
+        self._importado('Zeta Gásfiter')
+        self.client.force_login(self.staff)
+        html = self.client.get(self.URL).content.decode()
+        self.assertIn('Gásfiter Pérez', html)
+        self.assertNotIn('Zeta Gásfiter', html)
+        self.assertIn('href="whatsapp://send?phone=56987654321&amp;text=Hola%2C%20c', html)
+        self.assertIn('href="https://web.whatsapp.com/send?phone=56987654321', html)
+        url = urlparse(invitar.url_app(p))
+        texto = parse_qs(url.query)['text'][0]
+        self.assertIn('Gásfiter Pérez', texto)
+        self.assertIn(f'https://serviplace.cl{reverse("accounts:register")}?next=', texto)
+        self.assertNotIn('+', invitar.url_app(p))  # la app no traduce '+' a espacio
+        p.refresh_from_db()
+        self.assertIsNone(p.invitado_a_reclamar_en)
+
+    def test_ya_lo_mande_lo_marca_y_pasa_al_siguiente(self):
+        p = self._importado('Alfa Gásfiter')
+        self._importado('Beta Gásfiter', whatsapp_number='56911112222')
+        self.client.force_login(self.staff)
+        r = self.client.post(self.URL, {'accion': 'enviado', 'perfil': p.pk})
+        self.assertEqual(r['Location'], self.URL)
+        p.refresh_from_db()
+        marca = p.invitado_a_reclamar_en
+        self.assertIsNotNone(marca)
+        html = self.client.get(self.URL).content.decode()
+        self.assertIn('Beta Gásfiter', html)
+        self.assertNotIn('Alfa Gásfiter', html)
+        self.client.post(self.URL, {'accion': 'enviado', 'perfil': p.pk})
+        p.refresh_from_db()
+        self.assertEqual(p.invitado_a_reclamar_en, marca)
+
+    def test_saltar_no_lo_marca_y_no_vuelve_hoy(self):
+        p = self._importado('Alfa Gásfiter')
+        self._importado('Beta Gásfiter', whatsapp_number='56911112222')
+        self.client.force_login(self.staff)
+        self.client.post(self.URL, {'accion': 'saltar', 'perfil': p.pk})
+        p.refresh_from_db()
+        self.assertIsNone(p.invitado_a_reclamar_en)
+        html = self.client.get(self.URL).content.decode()
+        self.assertIn('Beta Gásfiter', html)
+        self.assertNotIn('Alfa Gásfiter', html)
+
+    def test_no_escribirle_lo_saca_para_siempre(self):
+        p = self._importado('No quiere')
+        self.client.force_login(self.staff)
+        self.client.post(self.URL, {'accion': 'no_contactar', 'perfil': p.pk})
+        self.client.post(self.URL, {'accion': 'enviado', 'perfil': p.pk})
+        p.refresh_from_db()
+        self.assertTrue(p.no_contactar)
+        self.assertIsNone(p.invitado_a_reclamar_en)
+        self.assertNotIn('href="whatsapp://', self.client.get(self.URL).content.decode())
+
+    def test_pasado_el_tope_del_dia_no_muestra_a_nadie(self):
+        for i in range(invitar.TOPE_DIARIO):
+            self._importado(f'Invitado {i}', invitado_a_reclamar_en=timezone.now())
+        self._importado('Uno más')
+        self.client.force_login(self.staff)
+        html = self.client.get(self.URL).content.decode()
+        self.assertIn('Listo por hoy', html)
+        self.assertNotIn('Uno más', html)
+        self.assertNotIn('href="whatsapp://', html)
+
+    def test_la_lista_enlaza_al_modo_rafaga_con_el_filtro(self):
+        self.client.force_login(self.staff)
+        html = self.client.get(reverse('accounts:invitar') + '?comuna=maipu').content.decode()
+        self.assertIn(f'href="{self.URL}?comuna=maipu"', html)
+
+
 class AyudaAQuienNoTerminoSuFicha(Base):
 
     def test_el_whatsapp_y_el_correo_le_piden_el_cv_sin_signo_de_apertura(self):
