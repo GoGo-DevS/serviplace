@@ -877,7 +877,6 @@ def invitar_rafaga(request):
         'actual': actual, 'quedan': len(lista), 'hoy': hoy, 'tope': invitar.TOPE_DIARIO,
         'numero': invitar.movil_de(actual) if actual else '',
         'texto': invitar.mensaje(actual) if actual else '',
-        'url_app': invitar.url_app(actual) if actual else '',
         'url_web': invitar.url_web(actual) if actual else '',
         'rubro': categoria, 'comuna': comuna, 'filtros': urlencode(filtros),
         'page_title': 'Invitar en ráfaga | ServiPlace', 'robots': 'noindex',

@@ -44,7 +44,9 @@ def link_reclamo(provider):
     """Al registro y, apenas crea la cuenta, a reclamar SU ficha. No al login:
     quien recibe la invitación todavía no tiene cuenta (lección del 15-11)."""
     destino = reverse('accounts:claim_profile', args=[provider.slug])
-    return f"{settings.SITE_URL.rstrip('/')}{reverse('accounts:register')}?{urlencode({'next': destino})}"
+    # safe='/': en el WhatsApp se lee '?next=/prestadores/...' y no '%2Fprestadores%2F...',
+    # que parece un enlace raro (Diego, 30-12-2026).
+    return f"{settings.SITE_URL.rstrip('/')}{reverse('accounts:register')}?{urlencode({'next': destino}, safe='/')}"
 
 
 def mensaje(provider):
@@ -63,18 +65,11 @@ def url_whatsapp(provider):
     return f'https://wa.me/{numero}?{urlencode({"text": mensaje(provider)})}' if numero else ''
 
 
-def url_app(provider):
-    """Modo ráfaga (29-12-2026): abre el chat en la app de WhatsApp del computador
-    con el mensaje escrito. WhatsApp Web abre una pestaña nueva por cada uno y se
-    queja de "abierto en otra ventana"; la app reutiliza la misma ventana.
-    Espacios como %20: la app no traduce el '+' a espacio."""
-    numero = movil_de(provider)
-    return (f'whatsapp://send?{urlencode({"phone": numero, "text": mensaje(provider)}, quote_via=quote)}'
-            if numero else '')
-
-
 def url_web(provider):
-    """Respaldo del modo ráfaga si el computador no tiene la app de WhatsApp."""
+    """Modo ráfaga: abre el chat en WhatsApp Web con el mensaje escrito. Diego usa
+    WhatsApp en el navegador, no la app de escritorio (30-12-2026). Cada chat abre
+    una pestaña nueva (WhatsApp Web no deja reutilizar la misma); se cierra con
+    Ctrl+W y el navegador vuelve solo a la pestaña de ServiPlace."""
     numero = movil_de(provider)
     return (f'https://web.whatsapp.com/send?{urlencode({"phone": numero, "text": mensaje(provider)}, quote_via=quote)}'
             if numero else '')

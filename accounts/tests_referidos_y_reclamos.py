@@ -255,20 +255,22 @@ class InvitarEnRafaga(Base):
         p.refresh_from_db()
         self.assertIsNone(p.invitado_a_reclamar_en)
 
-    def test_muestra_uno_con_el_chat_de_la_app_y_abrirlo_no_lo_marca(self):
+    def test_muestra_uno_con_su_chat_en_whatsapp_web_y_abrirlo_no_lo_marca(self):
         p = self._importado('Gásfiter Pérez')
         self._importado('Zeta Gásfiter')
         self.client.force_login(self.staff)
         html = self.client.get(self.URL).content.decode()
         self.assertIn('Gásfiter Pérez', html)
         self.assertNotIn('Zeta Gásfiter', html)
-        self.assertIn('href="whatsapp://send?phone=56987654321&amp;text=Hola%2C%20c', html)
-        self.assertIn('href="https://web.whatsapp.com/send?phone=56987654321', html)
-        url = urlparse(invitar.url_app(p))
+        self.assertIn('href="https://web.whatsapp.com/send?phone=56987654321&amp;text=Hola%2C%20c', html)
+        self.assertIn('target="_blank" rel="noopener" data-abrir data-primero', html)
+        self.assertNotIn('whatsapp://', html)
+        url = urlparse(invitar.url_web(p))
         texto = parse_qs(url.query)['text'][0]
         self.assertIn('Gásfiter Pérez', texto)
-        self.assertIn(f'https://serviplace.cl{reverse("accounts:register")}?next=', texto)
-        self.assertNotIn('+', invitar.url_app(p))  # la app no traduce '+' a espacio
+        # El enlace se lee limpio en el WhatsApp: sin %2F.
+        self.assertIn(f'https://serviplace.cl{reverse("accounts:register")}?next=/prestadores/{p.slug}/', texto)
+        self.assertNotIn('+', invitar.url_web(p))
         p.refresh_from_db()
         self.assertIsNone(p.invitado_a_reclamar_en)
 
@@ -307,7 +309,7 @@ class InvitarEnRafaga(Base):
         p.refresh_from_db()
         self.assertTrue(p.no_contactar)
         self.assertIsNone(p.invitado_a_reclamar_en)
-        self.assertNotIn('href="whatsapp://', self.client.get(self.URL).content.decode())
+        self.assertNotIn('href="https://web.whatsapp.com', self.client.get(self.URL).content.decode())
 
     def test_pasado_el_tope_del_dia_no_muestra_a_nadie(self):
         for i in range(invitar.TOPE_DIARIO):
@@ -317,7 +319,7 @@ class InvitarEnRafaga(Base):
         html = self.client.get(self.URL).content.decode()
         self.assertIn('Listo por hoy', html)
         self.assertNotIn('Uno más', html)
-        self.assertNotIn('href="whatsapp://', html)
+        self.assertNotIn('href="https://web.whatsapp.com', html)
 
     def test_la_lista_enlaza_al_modo_rafaga_con_el_filtro(self):
         self.client.force_login(self.staff)
