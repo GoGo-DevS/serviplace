@@ -16,7 +16,7 @@ from leads.registro import es_bot, es_de_la_casa, registrar, sanear_busqueda
 
 from core import guias
 
-from . import contenido, indexables, instagram, seo
+from . import cercanas, contenido, indexables, instagram, seo
 from .busqueda import rubros_de_la_busqueda, rubros_relacionados
 from .catalogo import categorias_por_grupo, grupos_de, perfiles_por_rubro
 from .historia import dibujar as dibujar_historia
@@ -172,6 +172,117 @@ def _textos(categoria, grupo, comuna, query, total):
     return h1, 'Directorio de maestros y profesionales | ServiPlace', meta[:158], ''
 
 
+def _resumen_local(filtrados, comuna):
+    """Cuántos de un listado por comuna tienen ahí su base, cómo atienden y qué
+    sellos tienen. Una sola consulta, sin importar cuántos perfiles haya (G-04).
+    Los sellos cuentan como Provider.registro_salud_comprobado y
+    licencia_sec_comprobada: fecha Y número; el rubro lo mira _intro_local."""
+    return filtrados.aggregate(
+        base=Count('pk', filter=Q(commune=comuna)),
+        domicilio=Count('pk', filter=Q(attends_home=True)),
+        local=Count('pk', filter=Q(attends_office=True)),
+        online=Count('pk', filter=Q(attends_online=True)),
+        whatsapp=Count('pk', filter=Q(whatsapp_confirmado_en__isnull=False)),
+        salud=Count('pk', filter=Q(registro_salud_comprobado_en__isnull=False) & ~Q(health_registry='')),
+        sec=Count('pk', filter=Q(licencia_sec_comprobada_en__isnull=False) & ~Q(licencia_sec='')),
+    )
+
+
+def _juntar(partes):
+    """['a', 'b', 'c'] -> 'a, b y c'."""
+    return partes[0] if len(partes) == 1 else f"{', '.join(partes[:-1])} y {partes[-1]}"
+
+
+def _cuantos(n, total, singular, plural):
+    """'2 van a domicilio', 'todos van a domicilio' o, con un solo perfil, 'va a domicilio'."""
+    if total == 1:
+        return singular
+    if n == total:
+        return f'todos {plural}'
+    return f'{n} {singular if n == 1 else plural}'
+
+
+def _base(base, total):
+    if total == 1:
+        return 'tiene ahí su base' if base else 'llega desde otra comuna'
+    if base == total:
+        return 'todos tienen ahí su base'
+    if base == 0:
+        return 'todos llegan desde otras comunas'
+    resto = total - base
+    return (f'{base} {"tiene" if base == 1 else "tienen"} ahí su base y '
+            f'{resto} {"llega desde otra comuna" if resto == 1 else "llegan desde otras comunas"}')
+
+
+def _intro_local(categoria, grupo, comuna, total, resumen, servicios):
+    """El texto de arriba de un listado por comuna, con lo que hay EN ESA PÁGINA
+    (tanda SEO del 01-01-2027). Antes todos los "<servicio> en <comuna>" decían
+    la misma frase con otro nombre: para Google, páginas casi iguales. Ahora cada
+    uno cuenta su oferta real y ningún número está escrito a mano. '' = se queda
+    el texto de _textos (tiendas y grupos)."""
+    if categoria and categoria.group != Category.TIENDAS:
+        hechos = [_cuantos(resumen[clave], total, singular, plural) for clave, singular, plural in (
+            ('domicilio', 'va a domicilio', 'van a domicilio'),
+            ('local', 'atiende en consulta o local', 'atienden en consulta o local'),
+            ('online', 'atiende online', 'atienden online'),
+            ('whatsapp', 'tiene el WhatsApp confirmado', 'tienen el WhatsApp confirmado'),
+        ) if resumen[clave]]
+        # El sello se muestra solo si el rubro lo pide (Provider.registro_salud_comprobado).
+        if categoria.pide_registro_salud and resumen['salud']:
+            hechos.append(_cuantos(resumen['salud'], total, 'tiene el registro de salud comprobado',
+                                   'tienen el registro de salud comprobado'))
+        if categoria.pide_licencia_sec and resumen['sec']:
+            hechos.append(_cuantos(resumen['sec'], total, 'tiene la licencia SEC comprobada',
+                                   'tienen la licencia SEC comprobada'))
+        plural = 'perfil' if total == 1 else 'perfiles'
+        verbo = 'atiende' if total == 1 else 'atienden'
+        partes = [f'{total} {plural} de {categoria.name.lower()} que {verbo} en {comuna.name}: {_base(resumen["base"], total)}.']
+        if hechos:
+            frase = _juntar(hechos)
+            partes.append(f'{frase[0].upper()}{frase[1:]}.')
+        partes.append('Revisa qué hace y su formación, y escríbele directo por WhatsApp.' if total == 1 else
+                      'Revisa qué hace cada uno y su formación, y escríbele directo por WhatsApp.')
+        return ' '.join(partes)
+    if not categoria and not grupo:
+        k = len(servicios)
+        partes = [f'{total} {"perfil atiende" if total == 1 else "perfiles atienden"} en {comuna.name}, '
+                  f'en {k} servicio{"" if k == 1 else "s"}: {_base(resumen["base"], total)}.']
+        if k >= 2:
+            # Con pocos servicios no hay "los que más tienen": se nombran todos.
+            partes.append(('Por servicio: ' if k <= 3 else 'Los que más tienen: ') + _juntar(
+                [f'{f["category__seo_nombre"] or f["category__name"]} ({f["n"]})' for f in servicios[:3]]) + '.')
+        if resumen['whatsapp']:
+            frase = _cuantos(resumen['whatsapp'], total, 'tiene el WhatsApp confirmado', 'tienen el WhatsApp confirmado')
+            partes.append(f'{frase[0].upper()}{frase[1:]}.')
+        partes.append('Elige un servicio para ver quién atiende cerca de ti.')
+        return ' '.join(partes)
+    return ''
+
+
+def _enlaces_cercanas(categoria, grupo, comuna, datos):
+    """El mismo listado en las comunas cercanas (directory/cercanas.py), solo los
+    indexables: es la regla de todo enlace nuevo desde el 01-12-2026 (hub, guías,
+    /llms.txt). El texto del enlace es la búsqueda exacta: "Gásfiter en Maipú"."""
+    tramo = categoria.slug if categoria else (Category.GROUP_SLUGS.get(grupo) if grupo else None)
+    enlaces = []
+    for slug in cercanas.de(comuna.slug):
+        url = (reverse('directory:listado_rubro_comuna', kwargs={'rubro': tramo, 'comuna': slug}) if tramo
+               else reverse('directory:listado_comuna', kwargs={'comuna': slug}))
+        fila = datos.get(url)
+        if fila is not None and fila.indexable:
+            enlaces.append({'url': url, 'n': fila.n,
+                            'nombre': fila.nombre if tramo else f'Maestros y profesionales en {fila.nombre}'})
+    return enlaces
+
+
+def _titulo_cercanas(categoria, grupo, comuna):
+    if categoria:
+        return f'{categoria.nombre_busqueda} en comunas cercanas'
+    if grupo:
+        return f'{dict(Category.GROUP_CHOICES).get(grupo, "")} en comunas cercanas'
+    return f'Comunas cercanas a {comuna.name}'
+
+
 def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     providers = Provider.objects.publicos().select_related('category', 'commune').prefetch_related(
         # La foto de portada de cada tarjeta, en una sola consulta (G-04)
@@ -213,6 +324,7 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
             cualquiera |= Q(**{MODALIDADES[m][0]: True})
         providers = providers.filter(cualquiera)
 
+    filtrados = providers
     # `pk` al final: sin un desempate único, al paginar uno se repite en la
     # página 2 y otro no aparece nunca (orden no determinista en Postgres).
     providers = providers.por_confianza(comuna)
@@ -254,11 +366,14 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
     # Una categoría vacía es 404, no 200 (auditoría de Jorge): si responde 200,
     # Google la indexa y compite contra las que sí tienen perfiles.
     vacia = es_pagina_limpia and total == 0
+    # Lo que hay de verdad en un listado por comuna, en UNA consulta (G-04): el
+    # texto de arriba (_intro_local) y el criterio de solo cobertura salen de acá.
+    resumen = (_resumen_local(filtrados, comuna)
+               if es_pagina_limpia and comuna is not None and total > 0 else None)
     # Si en la comuna solo hay perfiles que la atienden desde otra (cobertura o
     # toda la región), la página existe para quien busca, pero fuera del índice:
     # serían decenas de páginas casi iguales con los mismos perfiles.
-    solo_cobertura = (es_pagina_limpia and comuna is not None and total > 0
-                      and not providers.filter(commune=comuna).exists())
+    solo_cobertura = resumen is not None and resumen['base'] == 0
     # 15-11-2026: con menos de MIN_PERFILES_INDEXAR perfiles el listado sigue
     # abierto (200) pero fuera del índice: con un solo perfil es la misma ficha
     # bajo otro título. El sitemap aplica el mismo umbral (core/sitemaps.py).
@@ -288,27 +403,47 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
 
     publicos = Provider.objects.publicos()
     relacionados_comunas, relacionados_categorias = [], []
+    # Tanda SEO del 01-01-2027: el mismo servicio en las comunas cercanas, solo
+    # listados indexables (directory/cercanas.py). Sale del mapa ya calculado: sin
+    # consultas nuevas.
+    cercanas_enlaces = (_enlaces_cercanas(categoria, grupo, comuna, datos_indexables)
+                        if comuna is not None and es_pagina_limpia and datos_indexables is not None else [])
+    urls_cercanas = {e['url'] for e in cercanas_enlaces}
     if categoria:
-        relacionados_comunas = list(
-            publicos.del_rubro(categoria).exclude(commune=comuna)
-            .values('commune__slug', 'commune__name').annotate(n=Count('id')).order_by('-n', 'commune__name')[:12]
-        )
-        for fila in relacionados_comunas:
+        filas = publicos.del_rubro(categoria).exclude(commune=comuna).values(
+            'commune__slug', 'commune__name').annotate(n=Count('id')).order_by('-n', 'commune__name')
+        for fila in filas:
             fila['url'] = reverse('directory:listado_rubro_comuna',
                                   kwargs={'rubro': categoria.slug, 'comuna': fila['commune__slug']})
+            # Lo que ya está en "comunas cercanas" no se repite en "otras comunas".
+            if fila['url'] not in urls_cercanas:
+                relacionados_comunas.append(fila)
+        relacionados_comunas = relacionados_comunas[:12]
+    servicios_de_la_comuna = []
     if comuna:
         conteo = perfiles_por_rubro(publicos.que_atienden(comuna))
-        otras = Category.objects.filter(slug__in=conteo)
-        if categoria:
-            otras = otras.exclude(pk=categoria.pk)
-        relacionados_categorias = sorted(
+        # Solo rubros activos: el listado de un rubro apagado es 404.
+        servicios_de_la_comuna = sorted(
             ({'category__slug': c.slug, 'category__name': c.name, 'category__seo_nombre': c.seo_nombre,
-              'n': conteo[c.slug]} for c in otras),
+              'n': conteo[c.slug]} for c in Category.objects.filter(slug__in=conteo, is_active=True)),
             key=lambda f: (-f['n'], f['category__name']),
-        )[:12]
+        )
+        # 01-01-2027: todos los servicios con oferta en la comuna, no los 12 primeros
+        # (Pudahuel y Maipú ya pasaban de 12). El tope es solo una baranda.
+        relacionados_categorias = [f for f in servicios_de_la_comuna
+                                   if not categoria or f['category__slug'] != categoria.slug][:40]
         for fila in relacionados_categorias:
             fila['url'] = reverse('directory:listado_rubro_comuna',
                                   kwargs={'rubro': fila['category__slug'], 'comuna': comuna.slug})
+    if resumen is not None and not modalidades:
+        intro = _intro_local(categoria, grupo, comuna, total, resumen, servicios_de_la_comuna) or intro
+    if comuna is not None and es_pagina_limpia and not (categoria or grupo) and servicios_de_la_comuna:
+        # La description de la comuna nombraba siempre "gásfiter, electricista,
+        # kinesiólogo, profe particular", hubiera o no. Ahora, sus servicios reales.
+        nombres = [(f['category__seo_nombre'] or f['category__name']).lower() for f in servicios_de_la_comuna[:3]]
+        lista = f'{", ".join(nombres)} y más' if len(servicios_de_la_comuna) > 3 else _juntar(nombres)
+        meta = (f'{total} {"perfil" if total == 1 else "perfiles"} en {comuna.name}: {lista}. '
+                f'Contacto directo por WhatsApp, sin comisión.')[:158]
 
     active_communes_qs = Commune.objects.filter(is_active=True).order_by('name')
     context = {
@@ -340,6 +475,8 @@ def _listado(request, *, categoria=None, grupo=None, comuna=None, query=''):
         'url_comuna_todo': url_listado(comuna=comuna) if comuna else reverse('directory:provider_list'),
         'relacionados_comunas': relacionados_comunas,
         'relacionados_categorias': relacionados_categorias,
+        'cercanas_enlaces': cercanas_enlaces,
+        'titulo_cercanas': _titulo_cercanas(categoria, grupo, comuna) if cercanas_enlaces else '',
         # SP-09 (15-11-2026): /servicios/ y los grupos enlazaban solo a otros
         # grupos; a los rubros y comunas se llegaba por el filtro (formulario),
         # que Google no envía. Solo se enlaza lo indexable (lo mismo que el sitemap).

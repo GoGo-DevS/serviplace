@@ -145,17 +145,24 @@
   </nav>
   {% endif %}
 
-  {% if relacionados_comunas or relacionados_categorias or guias_rubro %}
+  {% if cercanas_enlaces or relacionados_comunas or relacionados_categorias or guias_rubro %}
   <div class="relacionados">
+    {# 01-01-2027: el mismo servicio en las comunas cercanas, solo listados indexables (directory/cercanas.py). #}
+    {% if cercanas_enlaces %}
+    <div data-bloque="cercanas">
+      <h2 class="h6">{{ titulo_cercanas }}</h2>
+      <ul>{% for f in cercanas_enlaces %}<li><a href="{{ f.url }}">{{ f.nombre }}</a> <span>{{ f.n }}</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
     {% if relacionados_comunas %}
-    <div>
+    <div data-bloque="otras-comunas">
       <h2 class="h6">{{ selected_category.nombre_busqueda }} en otras comunas</h2>
       <ul>{% for f in relacionados_comunas %}<li><a href="{{ f.url }}">{{ selected_category.nombre_busqueda }} en {{ f.commune__name }}</a> <span>{{ f.n }}</span></li>{% endfor %}</ul>
     </div>
     {% endif %}
     {% if relacionados_categorias %}
-    <div>
-      <h2 class="h6">Otros servicios en {{ selected_commune.name }}</h2>
+    <div data-bloque="servicios-comuna">
+      <h2 class="h6">{% if selected_category or selected_group %}Otros servicios{% else %}Servicios{% endif %} en {{ selected_commune.name }}</h2>
       <ul>{% for f in relacionados_categorias %}<li><a href="{{ f.url }}">{% firstof f.category__seo_nombre f.category__name %} en {{ selected_commune.name }}</a> <span>{{ f.n }}</span></li>{% endfor %}</ul>
     </div>
     {% endif %}
