@@ -82,8 +82,12 @@ MIN_PERFILES_INDEXAR = max(1, int(os.environ.get('MIN_PERFILES_INDEXAR', '2')))
 # - SP-18 (decidido el 23-11-2026): /servicios/traslados-y-turismo/santiago/ es
 #   la única página que aparece por "transporte de pasajeros" (76 impresiones
 #   del 24-10 al 21-11, posición media 24). Se vuelve a medir a los 28 días.
+# - SP-22 (decidido el 01-01-2027): /servicios/psicologia/pudahuel/ ya aparece por
+#   "psicologo pudahuel" (posición 9, 30-11 al 29-12) con un solo perfil, y
+#   Pudahuel es la comuna foco de la estrategia de demanda.
 LISTADOS_INDEXAR_SIEMPRE_FIJOS = frozenset({
     '/servicios/traslados-y-turismo/santiago/',
+    '/servicios/psicologia/pudahuel/',
 })
 # Más rutas por variable de entorno, separadas por coma (se suman a las fijas).
 LISTADOS_INDEXAR_SIEMPRE = LISTADOS_INDEXAR_SIEMPRE_FIJOS | frozenset(

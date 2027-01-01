@@ -139,6 +139,14 @@ Actualizado el 15-11-2026. Los IDs son `SP-xx`.
   enlazar `/profesionales/` en su lugar.
 - **Código:** `directory/indexables.rubros_para_asistentes()`, la misma decisión del sitemap, el hub y el noindex.
 
+### SP-22 — Excepción: `/servicios/psicologia/pudahuel/`
+- **Estado:** **decidido el 01-01-2027** (Diego): se indexa aunque tenga un solo perfil.
+- **Evidencia:** "psicologo pudahuel" la muestra en posición 9 (Search Console, 30-11 al 29-12-2026) pese al noindex
+  por umbral. Pudahuel es la comuna foco de la estrategia de demanda (memoria `serviplace-estrategia-demanda`).
+- **Detalle:** excepción fija en `config/settings.py`, igual que SP-18; prueba en `core/tests_llms_indexables.py`.
+- **Condición:** si el único perfil cambia su base a otra comuna, la página queda como solo cobertura y sale igual.
+- **Medir:** a los 28 días, impresiones, posición y clics de "psicologo pudahuel".
+
 ### SP-19 — Plazo de retención de LeadEvent
 - **Estado:** **decisión de Diego** (legal).
 - **Detalle:** propuesta de 12 meses; va en la política.

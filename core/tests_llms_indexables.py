@@ -28,6 +28,7 @@ from directory.models import Category, Commune
 from directory.tests_seo import Base
 
 SP18 = '/servicios/traslados-y-turismo/santiago/'
+SP22 = '/servicios/psicologia/pudahuel/'
 ENLACE = re.compile(r'\]\(([^)\s]+)\)')
 
 
@@ -175,3 +176,25 @@ class LlmsAlineado(Escenario):
         with CaptureQueriesContext(connection) as despues:
             self._llms()
         self.assertEqual(len(antes), len(despues))
+
+
+class ExcepcionSP22(Escenario):
+    """Un solo psicólogo con base en Pudahuel: bajo el umbral, pero la excepción lo indexa."""
+
+    def setUp(self):
+        super().setUp()
+        self.pudahuel = Commune.objects.create(region=self.maipu.region, name='Pudahuel', slug='pudahuel',
+                                               is_active=True)
+        self._perfil('Psicología Uno', Category.objects.get(slug='psicologia'), self.pudahuel)
+
+    def test_sp22_indexable_y_en_el_sitemap(self):
+        self.assertIn(SP22, settings.LISTADOS_INDEXAR_SIEMPRE_FIJOS)
+        r = self.client.get(SP22)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn('noindex', _robots(r))
+        self.assertIn(SP22, self._locs())
+
+    def test_sp22_sin_la_excepcion_quedaria_fuera(self):
+        with self.settings(LISTADOS_INDEXAR_SIEMPRE=frozenset()):
+            self.assertIn('noindex', _robots(self.client.get(SP22)))
+            self.assertNotIn(SP22, self._locs())
