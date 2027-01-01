@@ -35,6 +35,13 @@ GUIAS = [
                     'un registro público y gratuito de la Superintendencia de Salud. Se busca por nombre o por RUT '
                     'y toma un minuto.'),
         'rubros': ['kinesiologia', 'psicologia', 'nutricion', 'fonoaudiologia', 'terapia-ocupacional', 'enfermeria', 'podologia'],
+        # 01-01-2027 (tanda SEO de demanda): 2.996 impresiones y 12 clics en 28 días, y 32
+        # citas en Copilot en una semana. Quien la lee está revisando a alguien de la salud:
+        # el bloque "Buscar a un profesional de la salud en tu comuna" (guias/_oferta_salud.html)
+        # lo lleva a estos rubros, en este orden, solo si tienen perfiles públicos.
+        # Cuidado de personas no es una profesión del registro y la guía lo dice.
+        'rubros_oferta': ['kinesiologia', 'enfermeria', 'psicologia', 'nutricion', 'fonoaudiologia', 'podologia',
+                          'terapia-ocupacional', 'cuidado-de-personas'],
         # Fuentes, revisadas el 01-12-2026: el buscador de rnpi.superdesalud.gob.cl (una sola
         # casilla "Buscar" y la lupa; con números busca RUT o número de registro, con letras el
         # nombre; el nombre abre la ficha) y "Conozca el Registro Nacional de Prestadores

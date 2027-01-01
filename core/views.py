@@ -414,6 +414,46 @@ def guias_indice(request):
     })
 
 
+def _oferta_de_la_guia(slugs, mapa_indexables):
+    """Los rubros de `slugs` que tienen perfiles públicos, con adónde enlazarlos
+    (tanda SEO del 01-01-2027, guias/_oferta_salud.html).
+
+    [{categoria, n, sello, enlaces: [Listado], fichas: [Provider]}], en el orden de
+    `slugs`. Un rubro sin perfiles no está en el mapa y no aparece. Los enlaces son
+    los de /llms.txt y la barra lateral (indexables.destinos_indexables_por_rubro):
+    nunca un listado con noindex. Si el rubro no tiene ninguno indexable (un perfil,
+    bajo el umbral), se enlazan sus fichas, que son indexables. `sello` cuenta los
+    perfiles con el registro de salud comprobado, solo en profesiones de salud.
+
+    Consultas fijas (G-04): las categorías, los perfiles con el sello y las fichas
+    a enlazar, una vez cada una. Los conteos salen del mapa, que ya está hecho.
+    """
+    from directory import indexables
+    destinos = indexables.destinos_indexables_por_rubro(mapa_indexables)
+    categorias = {c.slug: c for c in Category.objects.filter(slug__in=slugs, is_active=True)}
+    con_sello = set(Provider.objects.publicos().filter(registro_salud_comprobado_en__isnull=False)
+                    .exclude(health_registry='').values_list('pk', flat=True))
+    filas, sin_listado = [], set()
+    for slug in slugs:
+        categoria = categorias.get(slug)
+        url = reverse('directory:listado_rubro', kwargs={'rubro': slug})
+        fila = mapa_indexables.get(url)
+        if categoria is None or fila is None or not fila.n:
+            continue
+        enlaces = destinos.get(url) or []
+        if not enlaces:
+            sin_listado |= fila.ids
+        filas.append({'categoria': categoria, 'n': fila.n, 'ids': fila.ids, 'enlaces': enlaces,
+                      'sello': len(fila.ids & con_sello) if categoria.pide_registro_salud else 0})
+    fichas = {}
+    if sin_listado:
+        fichas = {p.pk: p for p in Provider.objects.publicos().filter(pk__in=sin_listado)
+                  .only('pk', 'slug', 'business_name').order_by('business_name', 'pk')}
+    for f in filas:
+        f['fichas'] = [] if f['enlaces'] else [p for p in fichas.values() if p.pk in f['ids']][:3]
+    return [f for f in filas if f['enlaces'] or f['fichas']]
+
+
 def guia(request, slug):
     datos = guias.POR_SLUG.get(slug)
     if not datos:
@@ -426,11 +466,16 @@ def guia(request, slug):
     # enlazaba /servicios/<rubro>/ con que tuviera un perfil, aunque ese listado
     # llevara noindex (umbral SP-01 o conjunto repetido SP-20). Ahora la misma
     # regla del hub y de /llms.txt (indexables.destinos_indexables_por_rubro).
-    rubros, listados = [], []
-    if datos['rubros']:
+    rubros, listados, oferta = [], [], []
+    mapa_indexables = None
+    if datos['rubros'] or datos.get('rubros_oferta'):
         from directory import indexables
+        mapa_indexables = indexables.mapa()
+    if datos.get('rubros_oferta'):
+        oferta = _oferta_de_la_guia(datos['rubros_oferta'], mapa_indexables)
+    if datos['rubros']:
         con_perfiles = perfiles_por_rubro(Provider.objects.publicos())
-        destinos = indexables.destinos_indexables_por_rubro()
+        destinos = indexables.destinos_indexables_por_rubro(mapa_indexables)
         vistos = set()
         for categoria in Category.objects.filter(slug__in=datos['rubros'], is_active=True).order_by('name'):
             rubros.append({'categoria': categoria, 'n': con_perfiles.get(categoria.slug, 0)})
@@ -446,6 +491,7 @@ def guia(request, slug):
         'relacionadas': (mismas + otras)[:4],
         'rubros': rubros,
         'listados': listados,
+        'oferta': oferta,
         'preguntas': preguntas,
         'page_title': f"{datos['title']} | ServiPlace",
         'meta_description': datos['meta'],

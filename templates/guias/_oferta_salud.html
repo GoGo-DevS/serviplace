@@ -1,0 +1,28 @@
+{% comment %}
+Tanda SEO del 01-01-2027. La guía de salud es la página con más impresiones del
+sitio (2.996 en 28 días, 12 clics) y Copilot la citó 32 veces en una semana.
+Quien llega está revisando a un profesional de la salud: es el cliente de los
+kinesiólogos, fonoaudiólogos y enfermeras de ServiPlace. Este bloque lo lleva a
+sus listados.
+
+Los rubros y sus números salen de la base (core.views._oferta_de_la_guia), nunca
+escritos a mano. Un rubro sin perfiles no aparece. Un enlace nunca apunta a un
+listado con noindex: si el rubro no tiene ninguno indexable (un solo perfil, bajo
+el umbral), se enlaza la ficha, que sí lo es.
+
+El texto dice solo lo que ServiPlace hace de verdad: el sello "Registro de salud
+comprobado" se da después de revisar el número en el registro de la
+Superintendencia de Salud (accounts.views.comprobaciones). No todos los perfiles
+lo tienen.
+{% endcomment %}
+<section class="guia-oferta" id="profesionales-de-la-salud">
+<h2>Buscar a un profesional de la salud en tu comuna</h2>
+<p>El orden práctico es este: primero miras su perfil, después lo buscas en el registro y recién ahí le escribes para coordinar. En ServiPlace los profesionales de la salud pueden poner su número de registro en su perfil. Cuando lo revisamos en el registro de la Superintendencia de Salud, el perfil muestra el sello <strong>Registro de salud comprobado</strong>. Si un perfil no tiene el sello, el número lo escribió la propia persona y la revisión la haces tú, con los pasos de esta guía.</p>
+{% if oferta %}
+<p>Estas especialidades tienen perfiles publicados hoy. Les escribes directo por WhatsApp, sin comisión:</p>
+<ul class="guia-oferta-lista">
+{% for r in oferta %}<li data-rubro="{{ r.categoria.slug }}">{% if r.enlaces %}{% for e in r.enlaces %}<a href="{{ e.url }}">{{ e.nombre }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ r.categoria.nombre_busqueda }}: {% for p in r.fichas %}<a href="{{ p.get_absolute_url }}">{{ p.business_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %} <span>{{ r.n }} perfil{{ r.n|pluralize:"es" }}{% if r.sello %}, {{ r.sello }} con el registro comprobado{% endif %}</span>{% if not r.categoria.pide_registro_salud %} <small>No es una profesión del registro: pide referencias de familias anteriores.</small>{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}
+<p>También puedes partir por el <a href="{% url 'directory:provider_list' %}">buscador de servicios</a> y elegir tu comuna. Hay más ideas para contratar con tranquilidad en la página de <a href="{% url 'core:trust_and_safety' %}">seguridad y confianza</a>.</p>
+</section>

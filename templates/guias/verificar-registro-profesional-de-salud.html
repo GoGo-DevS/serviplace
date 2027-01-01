@@ -8,6 +8,9 @@ nombre o por RUT" se escribió mirando el registro ese día: un solo buscador
 muestra la ficha sale de la página del trámite en superdesalud.gob.cl y de
 ChileAtiende (ficha 3511); el aviso del Decreto N° 18/2025, del propio
 rnpi.superdesalud.gob.cl. Las preguntas del final viven en core/guias.py.
+01-01-2027: "Cómo combinarlo con la búsqueda por internet" pasa a ser el bloque
+guias/_oferta_salud.html, justo después del paso a paso, con los rubros de salud
+que tienen perfiles publicados.
 {% endcomment %}
 <p>Para saber si un médico, una enfermera, un psicólogo u otro profesional de la salud está habilitado para ejercer en Chile, se consulta el <strong>Registro Nacional de Prestadores Individuales de Salud (RNPI)</strong> de la Superintendencia de Salud. Es público y gratuito, y cualquier persona puede buscar ahí por nombre o por RUT.</p>
 <p>El registro te dice si esa persona está legalmente autorizada para ejercer su profesión. En el caso de médicos y dentistas, también muestra las especialidades que tienen certificadas. Revisarlo antes de la primera consulta es simple y te saca de encima la duda más importante.</p>
@@ -43,6 +46,8 @@ rnpi.superdesalud.gob.cl. Las preguntas del final viven en core/guias.py.
 </ol>
 <p>Si aparece, ya sabes que está habilitado para ejercer esa profesión. Eso no te dice si es bueno en lo suyo ni si te vas a sentir cómodo con su forma de trabajar, pero sí descarta el problema más grave.</p>
 
+{% include "guias/_oferta_salud.html" %}
+
 <h2>Qué profesiones aparecen en el registro</h2>
 <p>El RNPI incluye a estas profesiones:</p>
 <ul>
@@ -76,10 +81,6 @@ rnpi.superdesalud.gob.cl. Las preguntas del final viven en core/guias.py.
 <li>Te apura para empezar de inmediato o para pagar varias sesiones por adelantado antes de que alcances a revisar nada.</li>
 </ul>
 <p>Ninguna de estas señales prueba por sí sola un engaño. Pero si se juntan dos o más, lo prudente es buscar a otra persona.</p>
-
-<h2>Cómo combinarlo con la búsqueda por internet</h2>
-<p>Si encuentras al profesional en internet, el orden práctico es este: primero miras su perfil, después lo buscas en el registro y recién ahí le escribes para coordinar. En ServiPlace los profesionales de la salud pueden mostrar su número de registro en el perfil, así que puedes comprobarlo antes de escribirles. Puedes partir por el <a href="{% url 'directory:provider_list' %}">buscador de servicios</a> y elegir tu comuna.</p>
-<p>Ese número lo declara el propio profesional, así que la comprobación en el RNPI la sigues haciendo tú. Hay más ideas para contratar con tranquilidad en la página de <a href="{% url 'core:trust_and_safety' %}">seguridad y confianza</a>.</p>
 
 {% include "guias/_preguntas.html" %}
 
